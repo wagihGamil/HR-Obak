@@ -191,6 +191,7 @@ table.dt tr:hover td{background:#f7f8fc}
 table.dt .stk{position:sticky;background:#fff;z-index:1}
 table.dt th.stk{z-index:3;background:#eef0f6}
 table.dt td.dflt{color:#8a8fa0;font-style:italic}
+#prfx .kpi{border:1px solid var(--line);border-radius:10px;padding:8px 16px;font-size:22px;font-weight:800;background:#fff;min-width:130px}#prfx .kpi small{display:block;font-size:12px;font-weight:400;color:#667085}
 table.dt td.ed2{cursor:text;background:#fffdf1}
 table.dt td.ed2:focus{outline:2px solid var(--red);background:#fff;text-overflow:clip;max-width:none}
 table.dt td select{font:inherit;font-size:13px;border:0;background:transparent;max-width:150px}
@@ -473,6 +474,7 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
         </div>
         <div class="pick" style="margin-top:8px">
           <label>عدد النسخ لكل موظف <input type="number" id="c_ins" min="1" max="9" value="1" style="width:56px;font:inherit;padding:4px 6px;border:1.5px solid #c3c6cf;border-radius:6px"></label>
+          <span id="ins_prof" hidden style="display:inline-flex;gap:4px;align-items:center"><label>كود المهنة <input id="ins_pc" style="width:90px;font:inherit;padding:4px 6px;border:1.5px solid #c3c6cf;border-radius:6px"></label><button class="btn sm" id="ins_pcs" type="button" title="بحث في أكواد المهن">🔍</button></span>
           <span class="sp"></span><span class="cnt" id="cnt_i"></span>
           <button class="pbtn" type="button">طباعة الاستمارة</button>
         </div>
@@ -1991,6 +1993,21 @@ const LISTS = {
   medical:['نعم','لا']
 };
 const PROFMAP = new Map(PROF.map(([n,c])=>[n,c]));
+/* ---- أكواد المهن: بحث + مطابقة تلقائية ---- */
+const PROF_N=s=>String(s==null?'':s).replace(/[ً-ٟـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[^؀-ۿa-zA-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+const PROF_STOP=new Set(['في','من','و','ب','او','على','الي','عن','لل','ال','ذو','ذات']);
+const PROF_TK=k=>[...new Set(k.split(' ').map(w=>w.replace(/^ال/,'')).filter(w=>w&&!PROF_STOP.has(w)))];
+const PROF_X=(()=>{ const ent=PROF.map(([n,c])=>{ const k=PROF_N(n); return {n,c,k,t:PROF_TK(k)}; }), byK=new Map(), inv=new Map(); ent.forEach((e,i)=>{ if(!byK.has(e.k)) byK.set(e.k,e); e.t.forEach(w=>{ let l=inv.get(w); if(!l) inv.set(w,l=[]); l.push(i); }); }); return {ent,byK,inv}; })();
+const PROF_C=new Map();
+function profAuto(job){ job=S(job).trim(); if(!job) return null; if(PROF_C.has(job)) return PROF_C.get(job); let r=null; const ex=PROFMAP.get(job);
+  if(ex) r={c:ex,n:job,how:'exact'}; else { const k=PROF_N(job), e=PROF_X.byK.get(k); if(e) r={c:e.c,n:e.n,how:'exact'}; else { const t=PROF_TK(k), cnt=new Map(); t.forEach(w=>(PROF_X.inv.get(w)||[]).forEach(i=>cnt.set(i,(cnt.get(i)||0)+1))); let bi=-1,bs=0; cnt.forEach((c,i)=>{ const sc=2*c/(t.length+PROF_X.ent[i].t.length); if(sc>bs||(sc===bs&&(PROF_X.ent[i].k.length<PROF_X.ent[bi].k.length||(PROF_X.ent[i].k.length===PROF_X.ent[bi].k.length&&i<bi)))){ bs=sc; bi=i; } }); if(bi>=0&&bs>=.66){ const e2=PROF_X.ent[bi]; r={c:e2.c,n:e2.n,how:'fuzzy',sc:bs}; } } }
+  PROF_C.set(job,r); return r; }
+function profSearch(q,lim){ q=PROF_N(q); if(!q) return {n:PROF_X.ent.length,l:PROF_X.ent.slice(0,lim)}; const dq=q.replace(/\s/g,''), ts=PROF_TK(q); const l=PROF_X.ent.filter(e=>/^\d+$/.test(dq)?e.c.includes(dq):ts.every(w=>e.k.includes(w))); l.sort((a,b)=>a.k.length-b.k.length); return {n:l.length,l:l.slice(0,lim)}; }
+const profEff=row=>{ const o=S((row.x||{}).profCode).trim(); if(o) return {c:o,n:'',how:'manual'}; return profAuto(S(row.job)); };
+function profPick(init,cb){ const m=ocModal(`<div style="padding:16px"><h3 style="margin:0 0 8px">اختيار كود المهنة</h3><input id="pp_q" type="search" placeholder="ابحث بالاسم أو الكود…" value="${esc(init||'')}" style="width:100%;padding:8px;border:1.5px solid #c3c6cf;border-radius:8px;font:inherit;box-sizing:border-box"><div id="pp_c" class="muted" style="margin:6px 0"></div><div id="pp_l" style="max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:8px"></div><div style="margin-top:10px;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><button class="btn" id="pp_x" type="button">مسح (يرجع للتلقائي)</button><button class="btn" data-ocx type="button">إلغاء</button></div></div>`,660);
+  const draw=()=>{ const r=profSearch($('pp_q').value,80); $('pp_c').textContent=r.n+' نتيجة'+(r.n>80?' (أول 80 — دقّق البحث)':''); $('pp_l').innerHTML=r.l.map((e,i)=>`<div data-i="${i}" style="display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer"><span>${esc(e.n)}</span><b style="font-variant-numeric:tabular-nums">${esc(e.c)}</b></div>`).join('')||'<div class="muted" style="padding:12px">مفيش نتائج</div>'; m._r=r.l; };
+  $('pp_q').oninput=draw; draw(); $('pp_q').focus(); $('pp_l').onclick=e=>{ const d=e.target.closest('[data-i]'); if(!d) return; const x=m._r[+d.dataset.i]; m.remove(); cb(x.c,x.n); }; $('pp_x').onclick=()=>{ m.remove(); cb('',''); }; }
+
 
 /* أعمدة «الجدول الأساسي» بنفس ترتيب الإكسل. emp = من جدول الموظفين، x = عمود بيتسجّل لكل موظف (ولو فاضي بياخد الافتراضي) */
 const COLS = [
@@ -2002,6 +2019,7 @@ const COLS = [
   {h:'الجنسية',emp:'nat'},
   {h:'المؤهل',x:'qual'},
   {h:'المهنة',emp:'job'},
+  {h:'كود المهنة',x:'profCode',auto:1},
   {h:'تاريخ بدأ الاشتراك',emp:'first',date:1},
   {h:'القطاع',x:'sector',def:1,list:'sector'},
   {h:'كود الاشتراك',x:'subCode',def:1,list:'subCode'},
@@ -2059,7 +2077,7 @@ function buildRec(row,defs){
     if(c.k==='idx') return;
     let v;
     if(c.emp) v=row[c.emp];
-    else { v=(row.x||{})[c.x]; if((v==null||v==='') && c.def) v=defs[c.x]; }
+    else { v=(row.x||{})[c.x]; if((v==null||v==='') && c.def) v=defs[c.x]; if((v==null||v==='') && c.auto){ const a=profAuto(S(row.job)); v=a?a.c:''; } }
     rec[c.h]=S(v);
   });
   return rec;
@@ -2084,7 +2102,7 @@ function evalB(b,rec,nf){
       return n.length>=b.k ? n[n.length-b.k] : '0';
     }
     case 'c': return val.trim()===b.eq ? '✔' : '';
-    case 'prof': return PROFMAP.get(S(rec['المهنة']).trim()) || '';
+    case 'prof': return S(rec['كود المهنة']).trim();
     case 'subcode': { const c=LISTS.subCode[S(rec['كود الاشتراك']).trim()]; return c==null?'':String(c); }
     case 'termcode': { const c=LISTS.termType[S(rec['نوع المدة']).trim()]; return c==null?'':String(c); }
   }
@@ -2222,7 +2240,7 @@ const ICONS={
 const MODS={
   hiring:{title:'أوراق تعيين الموظف',color:'linear-gradient(135deg,#e5383b,#a80f15)',subs:null},
   insurance:{title:'مستندات التأمينات الاجتماعية',color:'linear-gradient(135deg,#2f80ed,#1c4fa0)',
-    subs:[['report','الجدول الأساسي','report'],['s1','استمارة 1','s1'],['s6','استمارة 6','s6'],['import','استيراد الموظفين','import'],['plan','خطة التأمينات','plan'],['settings','الإعدادات','edit']]},
+    subs:[['report','الجدول الأساسي','report'],['s1','استمارة 1','s1'],['s6','استمارة 6','s6'],['import','استيراد الموظفين','import'],['plan','خطة التأمينات','plan'],['profs','أكواد المهن','report'],['settings','الإعدادات','edit']]},
   resign:{title:'أوراق الاستقالة',color:'linear-gradient(135deg,#f2994a,#c96a12)',subs:null},
   housing:{title:'الشقق',color:'linear-gradient(135deg,#2f80ed,#1c4fa0)',subs:null,adm:true},
   cars:{title:'خطوط سير نقل الموظفين',color:'linear-gradient(135deg,#7b61d9,#4a35a0)',subs:null,adm:true},
@@ -2463,8 +2481,27 @@ async function insLoad(force){
 }
 const rowLabel = r => `${r.code} — ${r.name}`;
 const findRow = code => INS.rows.find(r=>r.code===code);
-const effVal = (r,c)=>{ if(c.emp) return S(r[c.emp]); const v=(r.x||{})[c.x]; return (v==null||v==='')&&c.def?S(INS.defs[c.x]):S(v); };
+const effVal = (r,c)=>{ if(c.emp) return S(r[c.emp]); const v=(r.x||{})[c.x]; if((v==null||v==='')&&c.auto){ const a=profAuto(S(r.job)); return a?a.c:''; } return (v==null||v==='')&&c.def?S(INS.defs[c.x]):S(v); };
 
+
+/* ====================== أكواد المهن ====================== */
+const PRF={q:'',tab:'jobs'};
+function profGroups(){ const g=new Map(); INS.rows.forEach(r=>{ const j=S(r.job).trim()||'(بدون مهنة)'; const e=profEff(r), o=g.get(j)||{job:j,n:0,codes:new Map(),auto:S(r.job).trim()?profAuto(S(r.job)):null,rows:[]}; o.n++; o.rows.push(r); const c=e?e.c:''; o.codes.set(c,(o.codes.get(c)||0)+1); g.set(j,o); }); return [...g.values()].sort((a,b)=>b.n-a.n); }
+async function profApplyJob(g,code){ const au=g.auto; const rows=g.rows; let ok=0; for(const row of rows){ row.x=row.x||{}; if(!code||(au&&au.how==='exact'&&code===au.c)) delete row.x.profCode; else row.x.profCode=code; try{ await BE.updateEmployee(row); ok++; }catch(e){ toast(authMsg(e),true); break; } } toast(`تم تحديث ${ok} موظف ✓`); }
+function renderProfs(){ const ed=can('insurance','edit'), G=profGroups(), exact=G.filter(g=>g.auto&&g.auto.how==='exact').length, fz=G.filter(g=>g.auto&&g.auto.how==='fuzzy'&&!g.rows.every(r=>S((r.x||{}).profCode).trim())).length, none=G.filter(g=>!g.auto&&!g.rows.every(r=>S((r.x||{}).profCode).trim())).length;
+  const st=g=>{ const man=g.rows.every(r=>S((r.x||{}).profCode).trim()); const cs=[...g.codes.keys()]; if(cs.length>1) return ['⚠ أكواد مختلفة','#b45309']; if(man) return ['✍ معتمد يدويًا','#1e5ea8']; if(!g.auto) return ['❌ مفيش كود','#c62828']; return g.auto.how==='exact'?['✔ مطابق','#1b7a3d']:['≈ تقريبي — راجعه','#b45309']; };
+  const sr=profSearch(PRF.q,100);
+  $('view').innerHTML=`<div class="card" id="prfx"><h2>أكواد المهن التأمينية</h2><p class="muted">كل وظيفة في «الجدول الأساسي» بيدوّر لها الموقع على كودها في جدول ${PROF.length.toLocaleString('en-US')} مهنة، ويحطه تلقائي في استمارة 1 و6. تقدر تغيّره لأي وظيفة (بيتطبق على كل موظفيها) أو لموظف واحد من «الجدول الأساسي» (دبل كليك على الكود) أو من الاستمارة نفسها.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"><div class="kpi">${G.length}<small>وظيفة مختلفة</small></div><div class="kpi" style="color:#1b7a3d">${exact}<small>مطابق تمامًا</small></div><div class="kpi" style="color:#b45309">${fz}<small>تقريبي (محتاج مراجعة)</small></div><div class="kpi" style="color:#c62828">${none}<small>مفيش كود</small></div></div>
+  <div style="display:flex;gap:8px;margin:8px 0"><button class="btn ${PRF.tab==='jobs'?'pri':''}" data-pt="jobs" type="button">وظائف الموظفين</button><button class="btn ${PRF.tab==='all'?'pri':''}" data-pt="all" type="button">بحث في كل الأكواد</button></div>
+  ${PRF.tab==='jobs'?`<div class="twrap"><table class="dt"><thead><tr><th>الوظيفة</th><th>عدد الموظفين</th><th>الكود</th><th>اسم المهنة المطابقة</th><th>الحالة</th>${ed?'<th></th>':''}</tr></thead><tbody>${G.map((g,i)=>{ const cs=[...g.codes.entries()].sort((a,b)=>b[1]-a[1]), s2=st(g); const a=g.auto; return `<tr><td><b>${esc(g.job)}</b></td><td>${g.n}</td><td style="font-variant-numeric:tabular-nums">${cs.map(([c,n])=>esc(c||'—')+(cs.length>1?` (${n})`:'')).join('، ')}</td><td class="muted" style="font-size:12px">${a&&!g.rows.every(r=>S((r.x||{}).profCode).trim())?esc(a.n):''}</td><td style="color:${s2[1]};font-weight:700;white-space:nowrap">${s2[0]}</td>${ed?`<td style="white-space:nowrap"><button class="btn sm" data-pj="${i}" type="button">🔍 تغيير</button>${a&&a.how==='fuzzy'&&!g.rows.every(r=>S((r.x||{}).profCode).trim())?` <button class="btn sm" data-pa="${i}" type="button">✓ اعتماد</button>`:''}</td>`:''}</tr>`; }).join('')}</tbody></table></div>${ed&&fz?`<div style="margin-top:10px"><button class="btn" id="pr_all" type="button">✓ اعتماد كل التقريبي (${fz})</button></div>`:''}`
+  :`<input type="search" id="pr_q" placeholder="ابحث بالاسم أو الكود…" value="${esc(PRF.q)}" style="width:100%;padding:8px;border:1.5px solid #c3c6cf;border-radius:8px;font:inherit;box-sizing:border-box"><div class="muted" style="margin:6px 0">${sr.n.toLocaleString('en-US')} نتيجة${sr.n>100?' (أول 100)':''}</div><div class="twrap"><table class="dt"><thead><tr><th>المهنة</th><th>الكود</th></tr></thead><tbody>${sr.l.map(e=>`<tr><td>${esc(e.n)}</td><td style="font-variant-numeric:tabular-nums"><b>${esc(e.c)}</b></td></tr>`).join('')}</tbody></table></div>`}</div>`;
+  document.querySelectorAll('#prfx [data-pt]').forEach(b=>b.onclick=()=>{ PRF.tab=b.dataset.pt; renderProfs(); });
+  const q=$('pr_q'); if(q) q.oninput=()=>{ PRF.q=q.value; const pos=q.selectionStart; renderProfs(); const n=$('pr_q'); n.focus(); n.setSelectionRange(pos,pos); };
+  document.querySelectorAll('#prfx [data-pj]').forEach(b=>b.onclick=()=>{ const g=G[+b.dataset.pj]; profPick(g.job,async(c)=>{ await profApplyJob(g,c); renderProfs(); }); });
+  document.querySelectorAll('#prfx [data-pa]').forEach(b=>b.onclick=async()=>{ const g=G[+b.dataset.pa]; await profApplyJob(g,g.auto.c); renderProfs(); });
+  const al=$('pr_all'); if(al) al.onclick=async()=>{ if(!confirm('هيتم اعتماد الكود التقريبي لكل الوظائف دي. متأكد؟')) return; for(const g of G){ if(g.auto&&g.auto.how==='fuzzy'&&!g.rows.every(r=>S((r.x||{}).profCode).trim())) await profApplyJob(g,g.auto.c); } renderProfs(); };
+}
 
 /* ====================== خطة التأمينات (توريد الاستمارات أسبوعيًا) ====================== */
 const PL={d:null};
@@ -2516,11 +2553,11 @@ async function mountInsurance(sub){
   if(!sub||!subs.some(s=>s[0]===sub)) { location.hash='#/insurance/'+subs[0][0]; return; }
   CUR.sub=sub;
   document.querySelectorAll('#subnav a').forEach(a=>a.classList.toggle('on',a.dataset.sub===sub));
-  if(sub==='report'||sub==='settings'||sub==='import'||sub==='plan'){
+  if(sub==='report'||sub==='settings'||sub==='import'||sub==='plan'||sub==='profs'){
     setLayout({view:true}); $('view').innerHTML='<div class="card muted">جارٍ تحميل البيانات…</div>';
     try{ await insLoad(sub==='report'&&false); }catch(e){ $('view').innerHTML=`<div class="card bad">${esc(authMsg(e))}</div>`; return; }
     if(CUR.sub!==sub) return;
-    ({report:renderReport,settings:renderSettings,import:renderImport,plan:renderPlan})[sub]();
+    ({report:renderReport,settings:renderSettings,import:renderImport,plan:renderPlan,profs:renderProfs})[sub]();
   } else {
     setLayout({panel:'pn_ins',sheets:true});
     $('sheets').innerHTML='<div class="card muted" style="width:210mm;margin:14px auto">جارٍ تحميل البيانات…</div>';
@@ -2529,6 +2566,8 @@ async function mountInsurance(sub){
     $('emp_dl').innerHTML=INS.rows.map(r=>`<option value="${esc(rowLabel(r))}">`).join('');
     const cur=INS.sel&&findRow(INS.sel); $('emp_pick').value=cur?rowLabel(cur):'';
     attInit(); renderInsForm();
+    const savePc=async v=>{ const row=INS.sel&&findRow(INS.sel); if(!row) return; row.x=row.x||{}; const au=profAuto(S(row.job)); v=S(v).trim(); if(!v||(au&&au.how==='exact'&&v===au.c)) delete row.x.profCode; else row.x.profCode=v; try{ await BE.updateEmployee(row); toast('تم الحفظ ✓'); }catch(e){ toast(authMsg(e),true); } renderInsForm(); };
+    $('ins_pc').onchange=()=>savePc($('ins_pc').value); $('ins_pcs').onclick=()=>{ const row=INS.sel&&findRow(INS.sel); if(row) profPick(S(row.job),c=>savePc(c)); };
   }
 }
 /* ---- طباعة التأمينات: موظف / محددين / الكل + المرفقات ---- */
@@ -2645,7 +2684,8 @@ async function renderInsForm(){
   INS.att.on=$('att_on').checked; const useAtt=INS.att.on && !!INS.att.files && targets.length>0;
   let note=`البيانات بتتسحب من «الجدول الأساسي» (${INS.rows.length} موظف). `;
   if(!INS.rows.length) note='مفيش موظفين لسه — ارفع ملف الموظفين من «استيراد الموظفين». ';
-  if(INS.mode==='one'){ const row=targets[0]; if(row){ const rec=buildRec(row,INS.defs); const job=S(rec['المهنة']).trim(); if(job&&!PROFMAP.has(job)) note+=`<b class="bad">تنبيه: المهنة «${esc(job)}» مش موجودة في جدول أكواد المهن فكود المهنة هيطلع فاضي.</b>`;
+  { const one=INS.mode==='one'&&targets[0]; $('ins_prof').hidden=!one; if(one){ const e=profEff(targets[0]); $('ins_pc').value=e?e.c:''; $('ins_pc').disabled=!can('insurance','edit'); $('ins_pcs').disabled=!can('insurance','edit'); $('ins_pc').title=e&&e.n?e.n:''; } }
+  if(INS.mode==='one'){ const row=targets[0]; if(row){ const rec=buildRec(row,INS.defs); const job=S(rec['المهنة']).trim(); const pe=profEff(row); if(!S(rec['كود المهنة']).trim()) note+=`<b class="bad">تنبيه: مفيش كود للمهنة «${esc(job)}» — اكتب الكود أو دوّر عليه بزرار 🔍.</b> `; else if(pe&&pe.how==='fuzzy') note+=`<b class="bad">كود المهنة تقريبي (مطابق لـ «${esc(pe.n)}») — راجعه أو غيّره بزرار 🔍.</b> `;
     if(!rec['الرقم التأميني']) note+=` <b class="bad">الرقم التأميني فاضي.</b>`; } }
   else note+=`هيتطبع ${targets.length} موظف × ${n} نسخة. `;
   if(INS.att.on && !INS.att.files) note+='<b class="bad">اختار فولدر المرفقات الأول.</b> ';
@@ -2694,12 +2734,12 @@ function renderReport(){
     return `<tr data-code="${esc(r.code)}">`+COLS.map(c=>{
       if(c.k==='idx') return `<td>${idx}</td>`;
       if(c.emp){ let v=S(r[c.emp]); if(c.date) v=showDate(v); return `<td class="${c.stk?'stk':''}" ${c.stk?'style="right:0;font-weight:700"':''}>${esc(v)}</td>`; }
-      const ov=(r.x||{})[c.x]; const isDef=(ov==null||ov==='')&&c.def; let v=effVal(r,c); if(c.date) v=showDate(v);
+      const ov=(r.x||{})[c.x]; const isDef=(ov==null||ov==='')&&(c.def||c.auto); let v=effVal(r,c); if(c.date) v=showDate(v); const ttl=c.auto?(()=>{ const a=profEff(r); return a&&a.how!=='manual'?`title="${esc((a.how==='fuzzy'?'تقريبي — ':'')+a.n+' (دبل كليك للبحث)')}"`:'title="دبل كليك للبحث في أكواد المهن"'; })():'';
       if(c.list && canEdit){
         const opts=Array.isArray(LISTS[c.list])?LISTS[c.list]:Object.keys(LISTS[c.list]);
         return `<td class="${isDef?'dflt':''}"><select data-x="${c.x}"><option value=""></option>${opts.map(o=>`<option value="${esc(o)}"${o===v?' selected':''}>${esc(o.length>28?o.slice(0,28)+'…':o)}</option>`).join('')}</select></td>`;
       }
-      return `<td class="${isDef?'dflt':''} ${canEdit?'ed2':''}" ${canEdit?`contenteditable="true" data-x="${c.x}" data-date="${c.date?1:''}"`:''}>${esc(v)}</td>`;
+      return `<td class="${isDef?'dflt':''} ${canEdit?'ed2':''}" ${ttl} ${canEdit?`contenteditable="true" data-x="${c.x}" data-date="${c.date?1:''}"`:''}>${esc(v)}</td>`;
     }).join('')+'</tr>';
   }).join('');
   $('view').innerHTML=`<div class="card">
@@ -2717,9 +2757,10 @@ async function saveCell(el){
   if(c.date && v){ const d=isoDate(v); if(!d){ toast('صيغة التاريخ لازم تكون يوم/شهر/سنة',true); el.textContent=showDate(effVal(row,c)); return; } v=d; }
   const old=effVal(row,c); if(v===old) return;
   row.x=row.x||{};
-  if(v===''||(c.def&&v===S(INS.defs[c.x]))) delete row.x[c.x]; else row.x[c.x]=v;
+  const au=c.auto?profAuto(S(row.job)):null;
+  if(v===''||(c.def&&v===S(INS.defs[c.x]))||(au&&au.how==='exact'&&v===au.c)) delete row.x[c.x]; else row.x[c.x]=v;
   try{ await BE.updateEmployee(row); toast('تم الحفظ ✓'); }catch(e){ toast(authMsg(e),true); }
-  const isDef=!(row.x[c.x]!=null&&row.x[c.x]!==''); el.closest('td').classList.toggle('dflt',isDef&&!!c.def);
+  const isDef=!(row.x[c.x]!=null&&row.x[c.x]!==''); el.closest('td').classList.toggle('dflt',isDef&&(!!c.def||!!c.auto));
 }
 
 /* --- الإعدادات (القيم الافتراضية) --- */
@@ -9286,6 +9327,7 @@ document.addEventListener('change',e=>{
   if(t.matches&&t.matches('td select[data-x]')) saveCell(t);
 });
 document.addEventListener('focusout',e=>{ const t=e.target; if(t.matches&&t.matches('td.ed2[data-x]')) saveCell(t); });
+document.addEventListener('dblclick',e=>{ const t=e.target.closest&&e.target.closest('td.ed2[data-x="profCode"]'); if(!t) return; const row=findRow(t.closest('tr').dataset.code); profPick(row?S(row.job):'',(c)=>{ t.textContent=c; saveCell(t); }); });
 document.addEventListener('keydown',e=>{
   const ed=e.target.closest&&e.target.closest('[data-e]'); if(ed && e.key==='Enter' && !String(ed.dataset.e).startsWith('t')) e.preventDefault();
   if(e.target.matches&&e.target.matches('td.ed2') && e.key==='Enter'){ e.preventDefault(); e.target.blur(); }
