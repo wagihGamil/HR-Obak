@@ -1868,6 +1868,7 @@ const LocalBackend = {
   async idDel(id){ const o=LS.get('demo_id',{}); delete o[id]; LS.set('demo_id',o); },
   async rcList(col){ const o=LS.get('demo_rc_'+col,{}); return Object.keys(o).map(k=>({...o[k],id:k})); },
   async rcSet(col,id,data){ const o=LS.get('demo_rc_'+col,{}); o[id]=JSON.parse(JSON.stringify(data)); LS.set('demo_rc_'+col,o); },
+  async tkClear(uid,dry){ const o=LS.get('demo_rc_tasks',{}); let n=0; Object.values(o).forEach(t=>{ if((t.assignees||[]).includes(uid)){ n++; if(!dry) t.assignees=t.assignees.filter(x=>x!==uid); } }); if(!dry) LS.set('demo_rc_tasks',o); return n; },
   async tkMine(uid){ return (await this.rcList('tasks')).filter(t=>(t.assignees||[]).includes(uid)); },
   async tkDone(id,day,name,on){ const o=LS.get('demo_rc_tasks',{}); const t=o[id]; if(!t) return; t.lastDone=on?day:''; t.lastDoneAt=on?Date.now():0; t.doneByName=on?name:''; const a=(t.doneDates||[]).filter(x=>x!==day); if(on) a.push(day); t.doneDates=a; LS.set('demo_rc_tasks',o); },
   async rcDel(col,id){ const o=LS.get('demo_rc_'+col,{}); delete o[id]; LS.set('demo_rc_'+col,o); },
@@ -1979,6 +1980,7 @@ const FirebaseBackend = {
   async idDel(id){ const {Fs}=this.S; await Fs.deleteDoc(Fs.doc(this.db,'idCards',id)); },
   async rcList(col){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.collection(this.db,col)); return s.docs.map(d=>({...d.data(),id:d.id})); },
   async rcSet(col,id,data){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,col,id),data); },
+  async tkClear(uid,dry){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('assignees','array-contains',uid))); if(dry) return s.size; for(let i=0;i<s.docs.length;i+=400){ const b=Fs.writeBatch(this.db); s.docs.slice(i,i+400).forEach(d=>b.update(d.ref,{assignees:Fs.arrayRemove(uid)})); await b.commit(); } return s.size; },
   async tkMine(uid){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('assignees','array-contains',uid))); return s.docs.map(d=>({...d.data(),id:d.id})); },
   async tkDone(id,day,name,on){ const {Fs}=this.S; await Fs.updateDoc(Fs.doc(this.db,'tasks',id),{lastDone:on?day:'',lastDoneAt:on?Date.now():0,doneByName:on?name:'',doneDates:on?Fs.arrayUnion(day):Fs.arrayRemove(day)}); },
   async rcDel(col,id){ const {Fs}=this.S; await Fs.deleteDoc(Fs.doc(this.db,col,id)); },
@@ -2935,6 +2937,7 @@ function userModal(u){
       <option value="sup" ${utype==='sup'?'selected':''}>مشرف شقة (شققه فقط)</option></select></div>
    </div>
    <div class="tb" style="margin-top:12px"><label><input type="checkbox" id="um_active" ${u.active!==false?'checked':''}> الحساب نشط</label></div>
+   ${isNew?'':`<div class="tb" style="margin-top:6px"><label><input type="checkbox" id="um_clrtk"> 🧹 إخلاء المهام المسندة للحساب ده (لو الحساب هيروح لموظف جديد، المهام القديمة متظهرلوش)</label></div>`}
    <div id="um_perm"><b>المديولات والصلاحيات:</b><div class="pmx">${perms}</div></div>
    <div id="um_aptsbox" hidden><b>الشقق اللي بيشرف عليها:</b><div class="pmx" style="display:block;border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;max-height:240px;overflow:auto">${aptsHtml}</div></div>
    <div class="lerr" id="um_err"></div>
@@ -2968,7 +2971,13 @@ function userModal(u){
         const email=$('um_email').value.trim(), pw=$('um_pw').value;
         if(!email||!pw){ err.textContent='اكتب البريد وكلمة المرور'; $('um_save').disabled=false; return; }
         uid=await BE.createUser(email,pw,data);
-      } else await BE.saveUser(u.uid,data);
+        try{ if(uid) await BE.tkClear(uid); }catch(e){}
+      } else {
+        let clr=!!($('um_clrtk')&&$('um_clrtk').checked);
+        if(!clr&&u.name&&u.name!==data.name){ try{ const n=await BE.tkClear(u.uid,true); if(n&&confirm(`اسم الحساب اتغير من «${u.name}» إلى «${data.name}».\nفي ${n} مهمة مسندة للحساب ده. لو ده موظف جديد وعاوز المهام القديمة متظهرلوش، اضغط موافق لإخلائها (المهام نفسها مش بتتمسح — بتفضل عندك).\nلو لسه نفس الشخص اضغط إلغاء.`)) clr=true; }catch(e){} }
+        await BE.saveUser(u.uid,data);
+        if(clr){ try{ const n=await BE.tkClear(u.uid); toast(`اتشالت ${n} مهمة قديمة من الحساب ✓`); }catch(e){ toast('اتحفظ الحساب بس تعذر إخلاء المهام: '+authMsg(e),true); } }
+      }
       if(BE.mode==='firebase' && uid && (type==='sup'||u.supervisor)) await admCall('assignApartments',uid,data.name,type==='sup'?aptIds:[]);
       m.remove(); toast('تم الحفظ ✓'); USERS=await BE.listUsers(); renderUsers();
     }catch(e){ console.error('user save',e); err.textContent=authMsg(e); const sb=$('um_save'); if(sb) sb.disabled=false; else toast(authMsg(e),true); }
