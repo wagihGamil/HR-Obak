@@ -677,6 +677,12 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
               <input type="tel" id="apt-supphone" dir="ltr" placeholder="01xxxxxxxxx" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl" style="text-align:right">
             </div>
           </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block font-bold mb-1">يوم دفع الإيجار من كل شهر</label>
+              <input type="number" id="apt-payday" min="1" max="31" placeholder="مثال: 5" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"><p class="text-[11px] text-slate-500 mt-1">قبلها بـ 3 أيام بتظهر مهمة دفع الإيجار للمنسق الإداري.</p></div>
+            <div><label class="block font-bold mb-1">المنسق الإداري (لكل الشقق)</label>
+              <select id="rent-coord" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></select><p class="text-[11px] text-slate-500 mt-1">بيستلم مهام دفع الإيجار. تغييره بيتطبق على كل الشقق.</p></div>
+          </div>
           <div>
             <label class="block font-bold mb-1">رقم تليفون صاحب الشقة (المالك)</label>
             <input type="tel" id="apt-ownerphone" dir="ltr" placeholder="01xxxxxxxxx" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl" style="text-align:right">
@@ -1869,6 +1875,8 @@ const LocalBackend = {
   async rcList(col){ const o=LS.get('demo_rc_'+col,{}); return Object.keys(o).map(k=>({...o[k],id:k})); },
   async rcSet(col,id,data){ const o=LS.get('demo_rc_'+col,{}); o[id]=JSON.parse(JSON.stringify(data)); LS.set('demo_rc_'+col,o); },
   async tkClear(uid,dry){ const o=LS.get('demo_rc_tasks',{}); let n=0; Object.values(o).forEach(t=>{ if((t.assignees||[]).includes(uid)){ n++; if(!dry) t.assignees=t.assignees.filter(x=>x!==uid); } }); if(!dry) LS.set('demo_rc_tasks',o); return n; },
+  async rentMine(uid){ return (await this.rcList('aptRent')).filter(x=>x.coord===uid&&x.id!=='_cfg'); },
+  async tkFin(id,on,name){ const o=LS.get('demo_rc_tasks',{}); if(o[id]){ o[id].done=on; o[id].doneAt=on?Date.now():0; o[id].doneByName=on?name:''; LS.set('demo_rc_tasks',o); } },
   async tkMine(uid){ return (await this.rcList('tasks')).filter(t=>(t.assignees||[]).includes(uid)); },
   async tkDone(id,day,name,on){ const o=LS.get('demo_rc_tasks',{}); const t=o[id]; if(!t) return; t.lastDone=on?day:''; t.lastDoneAt=on?Date.now():0; t.doneByName=on?name:''; const a=(t.doneDates||[]).filter(x=>x!==day); if(on) a.push(day); t.doneDates=a; LS.set('demo_rc_tasks',o); },
   async rcDel(col,id){ const o=LS.get('demo_rc_'+col,{}); delete o[id]; LS.set('demo_rc_'+col,o); },
@@ -1981,6 +1989,8 @@ const FirebaseBackend = {
   async rcList(col){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.collection(this.db,col)); return s.docs.map(d=>({...d.data(),id:d.id})); },
   async rcSet(col,id,data){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,col,id),data); },
   async tkClear(uid,dry){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('assignees','array-contains',uid))); if(dry) return s.size; for(let i=0;i<s.docs.length;i+=400){ const b=Fs.writeBatch(this.db); s.docs.slice(i,i+400).forEach(d=>b.update(d.ref,{assignees:Fs.arrayRemove(uid)})); await b.commit(); } return s.size; },
+  async rentMine(uid){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'aptRent'),Fs.where('coord','==',uid))); return s.docs.filter(d=>d.id!=='_cfg').map(d=>({...d.data(),id:d.id})); },
+  async tkFin(id,on,name){ const {Fs}=this.S; await Fs.updateDoc(Fs.doc(this.db,'tasks',id),{done:on,doneAt:on?Date.now():0,doneByName:on?name:''}); },
   async tkMine(uid){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('assignees','array-contains',uid))); return s.docs.map(d=>({...d.data(),id:d.id})); },
   async tkDone(id,day,name,on){ const {Fs}=this.S; await Fs.updateDoc(Fs.doc(this.db,'tasks',id),{lastDone:on?day:'',lastDoneAt:on?Date.now():0,doneByName:on?name:'',doneDates:on?Fs.arrayUnion(day):Fs.arrayRemove(day)}); },
   async rcDel(col,id){ const {Fs}=this.S; await Fs.deleteDoc(Fs.doc(this.db,col,id)); },
@@ -9341,14 +9351,17 @@ const DT={items:[],tm:null,day:''};
 const dtDay=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 const dtHour=()=>parseInt(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',hour12:false}).format(new Date()),10)%24;
 const dtOn=()=>!!ME&&!!(ME.isAdmin||((ME.access||{}).tasks||[]).length);
-async function dtLoad(){ if(!dtOn()||!ME.uid) return; try{ DT.items=(await BE.tkMine(ME.uid)).filter(t=>t.rec); }catch(e){ DT.items=[]; } dtRender(); }
-function dtRender(){ const el=$('dtw'); if(!el) return; const day=dtDay(), L=DT.items.filter(t=>!t.due||t.due<=day);
-  if(!L.length){ el.hidden=true; return; } const dn=t=>t.lastDone===day, open=L.filter(t=>!dn(t)), done=L.filter(dn);
+async function dtRentGen(have){ const uid=ME.uid; const L=await BE.rentMine(uid); if(!L.length) return false; let made=false; const T=dtDay(), td=new Date(T+'T12:00:00'), iso=d=>d.toISOString().slice(0,10);
+  for(const a of L){ if(!a.payDay) continue; for(const k of [0,1]){ const y=td.getFullYear(), m=td.getMonth()+k, last=new Date(y,m+1,0).getDate(), due=new Date(Date.UTC(y,m,Math.min(+a.payDay,last),12)), dI=iso(due), sd=new Date(due), ed=new Date(due); sd.setUTCDate(sd.getUTCDate()-3); ed.setUTCDate(ed.getUTCDate()+10);
+      if(T>=iso(sd)&&T<=iso(ed)){ const id=`rent_${a.id}_${dI.slice(0,7)}`; if(have.has(id)) continue; made=true; have.add(id); await BE.rcSet('tasks',id,{title:`💰 دفع إيجار شقة ${a.no}`,notes:`مستحق يوم ${dI.split('-').reverse().join('/')}`,due:dI,assignees:[uid],rentAuto:true,aptId:a.id,done:false,doneAt:0,doneByName:'',createdAt:Date.now(),createdBy:uid}); } } } return made; }
+async function dtLoad(){ if(!dtOn()||!ME.uid) return; try{ let l=await BE.tkMine(ME.uid); try{ if(await dtRentGen(new Set(l.map(t=>t.id)))) l=await BE.tkMine(ME.uid); }catch(e){} DT.items=l.filter(t=>t.rec||(t.rentAuto&&!t.done)); }catch(e){ DT.items=[]; } dtRender(); }
+function dtRender(){ const el=$('dtw'); if(!el) return; const day=dtDay(), L=DT.items.filter(t=>t.rentAuto||!t.due||t.due<=day);
+  if(!L.length){ el.hidden=true; return; } const dn=t=>t.rentAuto?!!t.done:t.lastDone===day, open=L.filter(t=>!dn(t)), done=L.filter(dn);
   if(dtHour()<8){ el.hidden=false; el.innerHTML=`<h3>📋 مهامك اليومية</h3><div class="dtm">هتظهر لك مهام النهارده الساعة 8 ص ⏰</div>`; return; }
-  const it=(t,ok)=>`<div class="dti${ok?' ok':''}"><button type="button" data-dt="${esc(t.id)}" data-on="${ok?0:1}" title="${ok?'إلغاء':'تم'}">${ok?'✓':''}</button><div class="dn">${esc(t.title)}${t.notes?`<small>${esc(t.notes)}</small>`:''}</div></div>`;
-  el.hidden=false; el.innerHTML=`<h3>📋 مهامك اليومية <small>${done.length} / ${L.length} تم</small></h3>${open.map(t=>it(t,0)).join('')}${open.length?'':'<div class="dtm">✅ خلّصت كل مهام النهارده — هتظهر لك تاني بكرة الساعة 8 ص</div>'}${done.length?`<details ${open.length?'':'open'}><summary class="dtm" style="cursor:pointer">المنتهية النهارده (${done.length})</summary>${done.map(t=>it(t,1)).join('')}</details>`:''}`;
+  const it=(t,ok)=>`<div class="dti${ok?' ok':''}"><button type="button" data-dt="${esc(t.id)}" data-on="${ok?0:1}" title="${ok?'إلغاء':'تم'}">${ok?'✓':''}</button><div class="dn">${esc(t.title)}${t.notes?`<small>${esc(t.notes)}</small>`:''}${t.rentAuto&&!ok&&t.due&&t.due<dtDay()?'<small style="color:#fecaca;font-weight:700">⚠ متأخر</small>':''}</div></div>`;
+  el.hidden=false; el.innerHTML=`<h3>📋 مهامك <small>${done.length} / ${L.length} تم</small></h3>${open.map(t=>it(t,0)).join('')}${open.length?'':'<div class="dtm">✅ خلّصت كل مهام النهارده — هتظهر لك تاني بكرة الساعة 8 ص</div>'}${done.length?`<details ${open.length?'':'open'}><summary class="dtm" style="cursor:pointer">المنتهية النهارده (${done.length})</summary>${done.map(t=>it(t,1)).join('')}</details>`:''}`;
   el.querySelectorAll('[data-dt]').forEach(b=>b.onclick=async()=>{ const id=b.dataset.dt, on=b.dataset.on==='1', t=DT.items.find(x=>x.id===id); if(!t) return; b.disabled=true;
-    try{ await BE.tkDone(id,dtDay(),ME.name||ME.email||'',on); t.lastDone=on?dtDay():''; dtRender(); if(on) toast('تم ✓'); }catch(e){ b.disabled=false; toast(authMsg(e),true); } }); }
+    try{ if(t.rentAuto){ await BE.tkFin(id,on,ME.name||ME.email||''); t.done=on; } else { await BE.tkDone(id,dtDay(),ME.name||ME.email||'',on); t.lastDone=on?dtDay():''; } dtRender(); if(on) toast('تم ✓'); }catch(e){ b.disabled=false; toast(authMsg(e),true); } }); }
 function dtStart(){ clearInterval(DT.tm); DT.tm=setInterval(()=>{ if(!$('dtw')||$('home').hidden){ return; } if(!DT._n||Date.now()-DT._n>300000){ DT._n=Date.now(); dtLoad(); } else dtRender(); },60000); DT._n=Date.now(); dtRender(); dtLoad(); }
 function showHome(){
   CUR={mod:null,sub:null}; $('mod').hidden=true; $('adm').hidden=true; $('home').hidden=false; $('subnav').innerHTML=''; $('modTitle').textContent='أوباك — الموارد البشرية والشؤون الإدارية';
@@ -9631,6 +9644,7 @@ function startApp() {
         listen(collection(db, 'users'), d => S.users = d.map(normHrUser));
         if (hasAct('housing', 'admin') || clView()) { listen(collection(db, 'apartmentsFinance'), d => { S.fin = {}; d.forEach(x => S.fin[x.id] = x.rent); }); listen(collection(db, 'aptClaimCfg'), d => { S.cc = {}; d.forEach(x => S.cc[x.id] = x); }); }
       }
+      if (!isWriter('housing') && clView()) { listen(query(collection(db, 'documents'), where('category', '==', 'عقد إيجار')), d => S.docs = d); listen(collection(db, 'apartmentsFinance'), d => { S.fin = {}; d.forEach(x => S.fin[x.id] = x.rent); }); listen(collection(db, 'aptClaimCfg'), d => { S.cc = {}; d.forEach(x => S.cc[x.id] = x); }); }
     } else { // supervisor
       listen(query(collection(db, 'apartments'), where('supervisorUid', '==', P.uid)), d => S.apts = d);
       listen(query(collection(db, 'employees'), where('supervisorUid', '==', P.uid)), d => S.emps = d);
@@ -9742,13 +9756,13 @@ function clRows() { // صفوف المطالبة بعد دمج الإعداد ا
   const cc = S.cc || {};
   return S.apts.slice().sort((a, b) => String(a.number).localeCompare(String(b.number), 'ar', { numeric: true })).map(a => {
     const c = cc[a.id] || {}, o = CL.ov[a.id] || {}, rent = Number(S.fin[a.id] || 0), pick = (k, d) => o[k] !== undefined ? o[k] : (c[k] !== undefined && c[k] !== null ? c[k] : d);
-    return { id: a.id, no: a.number, rent0: rent, inc: pick('inc', !!(c.landlord)), landlord: pick('landlord', ''), address: pick('address', [a.number, a.location && a.location !== 'غير محدد' ? a.location : ''].filter(Boolean).join(' - ')),
+    return { id: a.id, no: a.number, rent0: rent, phone: pick('phone', a.ownerPhone || ''), inc: pick('inc', !!(c.landlord)), landlord: pick('landlord', ''), address: pick('address', [a.number, a.location && a.location !== 'غير محدد' ? a.location : ''].filter(Boolean).join(' - ')),
       forWho: pick('forWho', clDefFor(a.type)), val: pick('val', rent), extra: Number(pick('extra', 0)) || 0, extraNote: pick('extraNote', 'خدمات (كهرباء، مياه، غاز)') };
   });
 }
 function clBuild(rows) { // النص النهائي
   const h = clHdr(), on = rows.filter(r => r.inc), total = on.reduce((s, r) => s + (Number(r.val) || 0) + (Number(r.extra) || 0), 0);
-  const items = on.map((r, i) => `${clOrd(i)}: ${r.landlord || '—'} / الكائن ${r.address || '—'} بقيمة (${fmt(r.val)} جنيه) ${r.forWho || ''}${r.extra ? ` + ${fmt(r.extra)} جنيه قيمة ${r.extraNote || 'خدمات'}` : ''}.`);
+  const items = on.map((r, i) => `${clOrd(i)}: ${r.landlord || '—'}${r.phone ? ` (هاتف: ${r.phone})` : ''} / الكائن ${r.address || '—'} بقيمة (${fmt(r.val)} جنيه) ${r.forWho || ''}${r.extra ? ` + ${fmt(r.extra)} جنيه قيمة ${r.extraNote || 'خدمات'}` : ''}.`);
   const per = `${CL_MON[h.month]} ${h.year}`;
   return { h, on, total, items, month: CL_MON[h.month], per, date: clDMY(h.date),
     last: `برجاء الموافقة على صرف ${fmt(total)} جنيه قيمة إيجار الشقق السابق ذكرها (فقط ${clTxt(total)} لا غير) عن شهر ${per}.` };
@@ -9767,18 +9781,20 @@ function renderClaim() {
       <div><label class="block font-bold mb-1">تاريخ المطالبة (النهارده تلقائياً)</label><input data-ch="date" type="date" value="${esc(h.date)}" class="${inp}"></div>
       ${ed ? hf('closing', 'عبارة الختام') : ''}</div></div>
     ${ed ? `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto mb-5"><table class="w-full text-xs"><thead class="bg-slate-100 text-slate-600"><tr>
-      <th class="p-2">ضمّ</th><th class="p-2 text-right">الشقة</th><th class="p-2 text-right min-w-[140px]">المؤجّر (صاحب الشقة)</th><th class="p-2 text-right min-w-[200px]">العنوان في المطالبة</th><th class="p-2 text-right min-w-[90px]">للـ</th><th class="p-2 min-w-[90px]">قيمة الإيجار</th><th class="p-2 min-w-[80px]">خدمات إضافية</th><th class="p-2 text-right min-w-[130px]">بيان الخدمات</th></tr></thead><tbody>
+      <th class="p-2">ضمّ</th><th class="p-2 text-right">الشقة</th><th class="p-2 text-right min-w-[140px]">المؤجّر (صاحب الشقة)</th><th class="p-2 text-right min-w-[110px]">رقم المؤجّر</th><th class="p-2 text-right min-w-[200px]">العنوان في المطالبة</th><th class="p-2 text-right min-w-[90px]">للـ</th><th class="p-2 min-w-[90px]">قيمة الإيجار</th><th class="p-2 min-w-[80px]">خدمات إضافية</th><th class="p-2 text-right min-w-[130px]">بيان الخدمات</th></tr></thead><tbody>
     ${rows.map(r => `<tr class="border-t border-slate-100" data-cr="${r.id}"><td class="p-2 text-center"><input type="checkbox" data-cf="inc" ${r.inc ? 'checked' : ''}></td>
-      <td class="p-2 font-bold whitespace-nowrap">${esc(r.no)}</td>
+      <td class="p-2 font-bold whitespace-nowrap">${esc(r.no)} ${clCon(r.id) ? '<span title="عقد مرفوع — هيتطبع مع المطالبة">📎</span>' : '<span title="مفيش عقد إيجار مرفوع للشقة دي في المستندات" style="opacity:.5">⚠</span>'}</td>
       <td class="p-1"><input data-cf="landlord" value="${esc(r.landlord)}" class="${inp} ${r.inc && !r.landlord ? 'border-rose-400' : ''}" placeholder="اسم المؤجّر"></td>
+      <td class="p-1"><input data-cf="phone" dir="ltr" value="${esc(r.phone)}" class="${inp}" placeholder="01xxxxxxxxx" style="text-align:right"></td>
       <td class="p-1"><input data-cf="address" value="${esc(r.address)}" class="${inp}"></td>
       <td class="p-1"><input data-cf="forWho" value="${esc(r.forWho)}" class="${inp}"></td>
       <td class="p-1"><input data-cf="val" type="number" min="0" step="50" value="${r.val}" class="${inp}" title="القيمة الافتراضية من إعدادات الشقة: ${fmt(r.rent0)}"></td>
       <td class="p-1"><input data-cf="extra" type="number" min="0" step="50" value="${r.extra || ''}" class="${inp}" placeholder="0"></td>
-      <td class="p-1"><input data-cf="extraNote" value="${esc(r.extraNote)}" class="${inp}"></td></tr>`).join('') || '<tr><td colspan="8" class="p-6 text-center text-slate-400">لا توجد شقق بعد</td></tr>'}
+      <td class="p-1"><input data-cf="extraNote" value="${esc(r.extraNote)}" class="${inp}"></td></tr>`).join('') || '<tr><td colspan="9" class="p-6 text-center text-slate-400">لا توجد شقق بعد</td></tr>'}
     </tbody></table></div>` : ''}
     <div class="flex flex-wrap items-center gap-3 mb-4 text-xs"><div class="bg-slate-900 text-white rounded-xl px-4 py-2">الإجمالي: <b id="cl-total"></b> جنيه</div><span id="cl-words" class="text-slate-500"></span><span class="flex-1"></span>
       ${ed ? `<button data-ca="save" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 font-bold rounded-xl" title="يحفظ المؤجّر والعنوان والقيمة والخدمات لكل شقة عشان تتملي تلقائي كل شهر">💾 حفظ بيانات الشقق للشهور الجاية</button>` : ''}
+      <label class="flex items-center gap-1.5 font-bold"><input type="checkbox" id="cl-att" ${CL.att === false ? '' : 'checked'}> 📎 طباعة نسخ العقود مع المطالبة</label>
       <button data-ca="copy" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 font-bold rounded-xl">نسخ النص</button>
       <button data-ca="print" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl"><i class="fa-solid fa-print ml-1"></i> طباعة المطالبة</button></div>
     <div id="cl-prev" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm text-sm leading-8"></div>`;
@@ -9791,21 +9807,36 @@ function clPrev() {
     ${b.items.map(x => `<div class="mb-1">${esc(x)}</div>`).join('') || '<div class="text-slate-400">علّم على الشقق اللي عاوز تضمها للمطالبة</div>'}
     <div class="mt-3"><b>التاريخ :</b> ${esc(b.date)}</div><div>- ${esc(b.last)}</div><div class="mt-2">${esc(b.h.closing)}</div>`;
 }
-function clPrint() {
+const clCon = aptId => (S.docs || []).filter(d => d.aptId === aptId && d.category === 'عقد إيجار').sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+async function clConPages(d) { // صفحات العقد كصور: صورة مباشرة أو PDF مرسوم صفحة صفحة
+  const blob = await fetchDocBlob(d), rd = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+  if ((d.mime || '').startsWith('image/')) return [await rd(blob)];
+  if (d.mime === 'application/pdf') { await loadPDFJS(); const pdf = await window.pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise, out = [];
+    for (let p = 1; p <= Math.min(pdf.numPages, 12); p++) { const pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 1.8 }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: cx, viewport: vp }).promise; out.push(cv.toDataURL('image/jpeg', 0.82)); cv.width = cv.height = 0; }
+    try { await pdf.destroy(); } catch (e) { } return out; }
+  return null;
+}
+async function clPrint() {
   const b = clBuild(clRows()); if (!b.on.length) return toast('علّم على شقة واحدة على الأقل', 'warning');
+  const wantAtt = !$('cl-att') || $('cl-att').checked; CL.att = wantAtt; let attHtml = '', miss = [];
+  if (wantAtt) { const btn = document.querySelector('[data-ca=print]'); if (btn) btn.disabled = true; toast('جارٍ تجهيز نسخ العقود للطباعة…', 'info');
+    try { for (const r of b.on) { const d = clCon(r.id); if (!d) { miss.push(`${r.no} (مفيش عقد مرفوع)`); continue; }
+        let pgs = null; try { pgs = await clConPages(d); } catch (e) { pgs = null; } if (!pgs || !pgs.length) { miss.push(`${r.no} (الملف مش PDF ولا صورة: ${d.fileName || ''})`); continue; }
+        pgs.forEach((u, i) => { attHtml += `<div class="att"><div class="ah">مرفق: ${esc(d.title || 'عقد إيجار')} — شقة ${esc(r.no)} — صفحة ${i + 1} من ${pgs.length}</div><img src="${u}"></div>`; }); } } finally { if (btn) btn.disabled = false; }
+    if (miss.length) toast('مرفقات ناقصة: ' + miss.join('، '), 'warning'); }
   const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden';
   fr.srcdoc = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مطالبة صرف</title><style>@page{size:A4 portrait;margin:18mm 16mm}body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:17px;line-height:2.1;color:#000;margin:0}
-    h1{text-align:center;font-size:24px;margin:0 0 4px;text-decoration:underline}.pm{text-align:center;font-size:19px;font-weight:700;margin:0 0 14px}.l{margin:0}.it{margin:6px 0;text-align:justify}.sig{display:flex;justify-content:space-between;margin-top:44px;font-weight:700}</style></head><body>
+    h1{text-align:center;font-size:24px;margin:0 0 4px;text-decoration:underline}.pm{text-align:center;font-size:19px;font-weight:700;margin:0 0 14px}.l{margin:0}.it{margin:6px 0;text-align:justify}.sig{display:flex;justify-content:space-between;margin-top:44px;font-weight:700}.att{page-break-before:always;text-align:center}.att .ah{font-size:13px;font-weight:700;margin-bottom:6px;line-height:1.5}.att img{max-width:100%;max-height:245mm;object-fit:contain}</style></head><body>
     <h1>مطالبة صرف</h1><div class="pm">عن شهر ${esc(b.per)}</div><p class="l"><b>من :</b> ${esc(b.h.from)}</p><p class="l"><b>إلى :</b> ${esc(b.h.to)}</p><p class="l"><b>الموضوع :</b> ${esc(b.h.subj)}</p>
-    ${b.items.map(x => `<p class="it">${esc(x)}</p>`).join('')}<p class="l"><b>التاريخ :</b> ${esc(b.date)}</p><p class="it">- ${esc(b.last)}</p><p class="l">${esc(b.h.closing)}</p></body></html>`;
-  fr.onload = () => setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('تعذر فتح الطباعة', 'error'); } setTimeout(() => fr.remove(), 60000); }, 250);
+    ${b.items.map(x => `<p class="it">${esc(x)}</p>`).join('')}<p class="l"><b>التاريخ :</b> ${esc(b.date)}</p><p class="it">- ${esc(b.last)}</p><p class="l">${esc(b.h.closing)}</p>${attHtml}</body></html>`;
+  fr.onload = () => setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('تعذر فتح الطباعة', 'error'); } setTimeout(() => fr.remove(), 60000); }, attHtml ? 900 : 250);
   document.body.appendChild(fr);
 }
 async function clSave() {
   if (!clEdit()) return toast('ملكش صلاحية تعديل بيانات المطالبة', 'error');
   const rows = clRows(); try {
     const batch = writeBatch(db);
-    rows.forEach(r => batch.set(doc(db, 'aptClaimCfg', r.id), { landlord: r.landlord || '', address: r.address || '', forWho: r.forWho || '', inc: !!r.inc, val: Number(r.val) !== r.rent0 ? Number(r.val) || 0 : null, extra: r.extra || 0, extraNote: r.extraNote || '' }));
+    rows.forEach(r => batch.set(doc(db, 'aptClaimCfg', r.id), { landlord: r.landlord || '', phone: r.phone || '', address: r.address || '', forWho: r.forWho || '', inc: !!r.inc, val: Number(r.val) !== r.rent0 ? Number(r.val) || 0 : null, extra: r.extra || 0, extraNote: r.extraNote || '' }));
     await batch.commit(); CL.ov = {}; clSaveHdr(); toast('تم حفظ بيانات الشقق للمطالبات الجاية ✓', 'success');
   } catch (e) { toast('تعذر الحفظ: ' + errMsg(e), 'error'); }
 }
@@ -10059,6 +10090,7 @@ function renderSupervisorOptions() {
   sel.value = cur;
 }
 function renderAptList() {
+  rentCoordOpts(); if (!RENT.loaded) { RENT.loaded = 1; rentLoadCfg(); }
   $('apt-count-badge').textContent = `${S.apts.length} شقة`;
   $('apartments-list-grid').innerHTML = sortedApts().map(a => {
     const occ = occupantsOf(a.id).length, pct = Math.round(occ / a.totalBeds * 100);
@@ -10094,13 +10126,14 @@ $('apt-manage-form').addEventListener('submit', async e => {
   const supUid = $('apt-supervisor').value;
   const sup = S.users.find(u => u.id === supUid);
   const data = { number: $('apt-number').value.trim(), type: $('apt-type').value, location: $('apt-location').value.trim() || 'غير محدد',
-    totalBeds: beds, contractEnd: $('apt-contract-end').value, supervisorUid: supUid, supervisorName: sup ? sup.name : '', supervisorPhone: ($('apt-supphone').value.trim() || (sup && sup.phone) || ''), whatsappLink: waLink, mapLink, ownerPhone: $('apt-ownerphone').value.trim(), furniture: aptFurnClean() };
+    totalBeds: beds, contractEnd: $('apt-contract-end').value, supervisorUid: supUid, supervisorName: sup ? sup.name : '', supervisorPhone: ($('apt-supphone').value.trim() || (sup && sup.phone) || ''), whatsappLink: waLink, mapLink, ownerPhone: $('apt-ownerphone').value.trim(), furniture: aptFurnClean(), payDay: Math.min(31, Math.max(0, parseInt($('apt-payday').value) || 0)) };
   { const a0 = id && S.apts.find(x => x.id === id); if (a0 && a0.layout) data.layout = a0.layout; }
   try {
     const ref = id ? doc(db, 'apartments', id) : doc(collection(db, 'apartments'));
     const batch = writeBatch(db);
     batch.set(ref, data);
     batch.set(doc(db, 'apartmentsFinance', ref.id), { rent: parseFloat($('apt-rent').value) || 0 });
+    { const cu = S.users.find(u => u.id === RENT.coord); if (data.payDay) batch.set(doc(db, 'aptRent', ref.id), { no: data.number, payDay: data.payDay, coord: RENT.coord || '', coordName: cu ? cu.name : '' }); else if (id) batch.delete(doc(db, 'aptRent', id)); }
     if (id) { // تحديث المشرف في الموظفين والطلبات المرتبطة
       S.emps.filter(x => x.aptId === id && x.supervisorUid !== supUid).forEach(x => batch.update(doc(db, 'employees', x.id), { supervisorUid: supUid }));
       S.reqs.filter(x => x.aptId === id && x.supervisorUid !== supUid).forEach(x => batch.update(doc(db, 'requests', x.id), { supervisorUid: supUid }));
@@ -10111,10 +10144,20 @@ $('apt-manage-form').addEventListener('submit', async e => {
     window.resetAptForm();
   } catch (err) { toast(errMsg(err), 'error'); }
 });
+const RENT = { coord: '' };
+async function rentLoadCfg() { try { const sn = await getDoc(doc(db, 'aptRent', '_cfg')); RENT.coord = sn.exists() ? (sn.data().coord || '') : ''; } catch (e) { } rentCoordOpts(); }
+function rentCoordOpts() { const el = $('rent-coord'); if (!el) return; const us = tkEligibleUsers(); el.innerHTML = '<option value="">— اختار المنسق —</option>' + us.map(u => `<option value="${u.id}" ${u.id === RENT.coord ? 'selected' : ''}>${esc(u.name)}</option>`).join(''); }
+document.addEventListener('change', async e => {
+  if (!e.target || e.target.id !== 'rent-coord') return; if (!isAdmin() && !hasAct('housing', 'edit')) return;
+  const uid = e.target.value, u = S.users.find(x => x.id === uid); RENT.coord = uid;
+  try { const b = writeBatch(db); b.set(doc(db, 'aptRent', '_cfg'), { coord: uid, coordName: u ? u.name : '' });
+    S.apts.filter(a => a.payDay).forEach(a => b.set(doc(db, 'aptRent', a.id), { no: a.number, payDay: a.payDay, coord: uid, coordName: u ? u.name : '' }));
+    await b.commit(); toast(uid ? `المنسق الإداري: ${u ? u.name : ''} ✓` : 'اتشال المنسق', 'success'); } catch (err) { toast(errMsg(err), 'error'); }
+});
 window.editApt = id => {
   const a = S.apts.find(x => x.id === id); if (!a) return;
   $('apt-id-hidden').value = a.id; $('apt-number').value = a.number; $('apt-type').value = a.type; $('apt-location').value = a.location; $('apt-whatsapp').value = a.whatsappLink || ''; $('apt-map').value = a.mapLink || '';
-  $('apt-beds').value = a.totalBeds; $('apt-rent').value = S.fin[a.id] ?? 0; $('apt-contract-end').value = a.contractEnd; $('apt-ownerphone').value = a.ownerPhone || ''; aptFurnLoad(a.furniture);
+  $('apt-beds').value = a.totalBeds; $('apt-rent').value = S.fin[a.id] ?? 0; $('apt-contract-end').value = a.contractEnd; $('apt-ownerphone').value = a.ownerPhone || ''; $('apt-payday').value = a.payDay || ''; aptFurnLoad(a.furniture);
   renderSupervisorOptions(); $('apt-supervisor').value = a.supervisorUid || ''; { const _su = S.users.find(u => u.id === a.supervisorUid); $('apt-supphone').value = a.supervisorPhone || (_su && _su.phone) || ''; } if (!$('apt-supervisor').dataset.ph) { $('apt-supervisor').dataset.ph = 1; $('apt-supervisor').addEventListener('change', () => { const u = S.users.find(x => x.id === $('apt-supervisor').value); if (u && u.phone) $('apt-supphone').value = u.phone; }); }
   $('apt-form-title').textContent = 'تعديل بيانات الشقة'; window.scrollTo({ top: 0, behavior: 'smooth' });
 };
@@ -10122,7 +10165,7 @@ window.deleteApt = id => {
   if (occupantsOf(id).length) return toast('لا يمكن حذف شقة بها ساكنون. أخلِهم أولاً.', 'warning');
   if (S.docs.some(d => d.aptId === id)) return toast('احذف مستندات الشقة أولاً من تاب المستندات.', 'warning');
   askConfirm('حذف شقة', 'سيتم حذف الشقة نهائياً. متأكد؟', async () => {
-    try { const b = writeBatch(db); b.delete(doc(db, 'apartments', id)); b.delete(doc(db, 'apartmentsFinance', id)); await b.commit(); toast('تم الحذف', 'info'); }
+    try { const b = writeBatch(db); b.delete(doc(db, 'apartments', id)); b.delete(doc(db, 'apartmentsFinance', id)); b.delete(doc(db, 'aptRent', id)); await b.commit(); toast('تم الحذف', 'info'); }
     catch (err) { toast(errMsg(err), 'error'); }
   });
 };
