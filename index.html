@@ -327,7 +327,8 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
 /* ===== مجموعات الشاشة الرئيسية ===== */
 .hgrp{width:100%;text-align:center;color:#fff;opacity:.85;font-weight:700;font-size:14px;margin:6px 0 -14px;letter-spacing:.3px}
 #home{flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:center;align-content:center;gap:24px;padding:28px 20px;position:relative}
-#home .dtw{position:absolute;top:34px;right:26px;width:300px;max-height:calc(100vh - 110px);overflow:auto;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:12px;color:#fff;backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(0,0,0,.25);text-align:right}
+#home .dtcol{position:absolute;top:34px;right:26px;width:300px;max-height:calc(100vh - 110px);overflow:auto;display:flex;flex-direction:column;gap:10px}
+#home .dtw{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:12px;color:#fff;backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(0,0,0,.25);text-align:right}
 #home .dtw h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}#home .dtw h3 small{font-weight:400;opacity:.85;font-size:12px}
 #home .dtw .dti{display:flex;align-items:flex-start;gap:9px;background:rgba(255,255,255,.14);border-radius:11px;padding:8px 10px;margin-bottom:7px;font-size:13.5px;line-height:1.5}
 #home .dtw .dti .dn{flex:1}#home .dtw .dti small{display:block;opacity:.8;font-size:11.5px}
@@ -335,7 +336,8 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
 #home .dtw .dti button:hover{background:#22c55e;border-color:#22c55e}
 #home .dtw .dti.ok{opacity:.65}#home .dtw .dti.ok .dn{text-decoration:line-through}#home .dtw .dti.ok button{background:#22c55e;border-color:#22c55e}
 #home .dtw .dtm{font-size:12.5px;opacity:.9;padding:4px 2px}
-@media(max-width:1280px){#home .dtw{position:static;width:100%;max-width:420px;order:-1;max-height:none}}
+#home .dtw[hidden]{display:none}#home .dtw.dtn{background:rgba(34,197,94,.22);border-color:rgba(134,239,172,.5)}#home .dtn .dti button{border-color:#bbf7d0;font-size:13px}#home .dtn .dti button:hover{background:#ef4444;border-color:#ef4444}#home .dtn .clr{background:none;border:0;color:#fff;opacity:.85;cursor:pointer;font-size:12px;text-decoration:underline;padding:0}
+@media(max-width:1280px){#home .dtcol{position:static;width:100%;max-width:420px;order:-1;max-height:none}}
 #home .hgroup{display:flex;flex-direction:column;align-items:center;gap:12px}
 #home .hrow{display:flex;flex-wrap:wrap;justify-content:center;gap:18px 20px;max-width:610px}
 #home .hgrp{width:auto;margin:0;font-size:13px}
@@ -1875,6 +1877,9 @@ const LocalBackend = {
   async rcList(col){ const o=LS.get('demo_rc_'+col,{}); return Object.keys(o).map(k=>({...o[k],id:k})); },
   async rcSet(col,id,data){ const o=LS.get('demo_rc_'+col,{}); o[id]=JSON.parse(JSON.stringify(data)); LS.set('demo_rc_'+col,o); },
   async tkClear(uid,dry){ const o=LS.get('demo_rc_tasks',{}); let n=0; Object.values(o).forEach(t=>{ if((t.assignees||[]).includes(uid)){ n++; if(!dry) t.assignees=t.assignees.filter(x=>x!==uid); } }); if(!dry) LS.set('demo_rc_tasks',o); return n; },
+  async tkNote(r){ await this.rcSet('taskNotes','n'+Date.now()+Math.random().toString(36).slice(2,6),r); },
+  async tkNotes(uid){ return (await this.rcList('taskNotes')).filter(x=>x.to===uid); },
+  async tkNoteDel(id){ await this.rcDel('taskNotes',id); },
   async rentMine(uid){ return (await this.rcList('aptRent')).filter(x=>x.coord===uid&&x.id!=='_cfg'); },
   async tkFin(id,on,name){ const o=LS.get('demo_rc_tasks',{}); if(o[id]){ o[id].done=on; o[id].doneAt=on?Date.now():0; o[id].doneByName=on?name:''; LS.set('demo_rc_tasks',o); } },
   async tkMine(uid){ return (await this.rcList('tasks')).filter(t=>(t.assignees||[]).includes(uid)); },
@@ -1989,6 +1994,9 @@ const FirebaseBackend = {
   async rcList(col){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.collection(this.db,col)); return s.docs.map(d=>({...d.data(),id:d.id})); },
   async rcSet(col,id,data){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,col,id),data); },
   async tkClear(uid,dry){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('assignees','array-contains',uid))); if(dry) return s.size; for(let i=0;i<s.docs.length;i+=400){ const b=Fs.writeBatch(this.db); s.docs.slice(i,i+400).forEach(d=>b.update(d.ref,{assignees:Fs.arrayRemove(uid)})); await b.commit(); } return s.size; },
+  async tkNote(r){ const {Fs}=this.S; await Fs.addDoc(Fs.collection(this.db,'taskNotes'),r); },
+  async tkNotes(uid){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'taskNotes'),Fs.where('to','==',uid))); return s.docs.map(d=>({...d.data(),id:d.id})); },
+  async tkNoteDel(id){ const {Fs}=this.S; await Fs.deleteDoc(Fs.doc(this.db,'taskNotes',id)); },
   async rentMine(uid){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'aptRent'),Fs.where('coord','==',uid))); return s.docs.filter(d=>d.id!=='_cfg').map(d=>({...d.data(),id:d.id})); },
   async tkFin(id,on,name){ const {Fs}=this.S; await Fs.updateDoc(Fs.doc(this.db,'tasks',id),{done:on,doneAt:on?Date.now():0,doneByName:on?name:''}); },
   async tkMine(uid){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('assignees','array-contains',uid))); return s.docs.map(d=>({...d.data(),id:d.id})); },
@@ -9355,19 +9363,26 @@ async function dtRentGen(have){ const uid=ME.uid; const L=await BE.rentMine(uid)
   for(const a of L){ if(!a.payDay) continue; for(const k of [0,1]){ const y=td.getFullYear(), m=td.getMonth()+k, last=new Date(y,m+1,0).getDate(), due=new Date(Date.UTC(y,m,Math.min(+a.payDay,last),12)), dI=iso(due), sd=new Date(due), ed=new Date(due); sd.setUTCDate(sd.getUTCDate()-3); ed.setUTCDate(ed.getUTCDate()+10);
       if(T>=iso(sd)&&T<=iso(ed)){ const id=`rent_${a.id}_${dI.slice(0,7)}`; if(have.has(id)) continue; made=true; have.add(id); await BE.rcSet('tasks',id,{title:`💰 دفع إيجار شقة ${a.no}`,notes:`مستحق يوم ${dI.split('-').reverse().join('/')}`,due:dI,assignees:[uid],rentAuto:true,aptId:a.id,done:false,doneAt:0,doneByName:'',createdAt:Date.now(),createdBy:uid}); } } } return made; }
 async function dtLoad(){ if(!dtOn()||!ME.uid) return; try{ let l=await BE.tkMine(ME.uid); try{ if(await dtRentGen(new Set(l.map(t=>t.id)))) l=await BE.tkMine(ME.uid); }catch(e){} DT.items=l.filter(t=>t.rec||(t.rentAuto&&!t.done)); }catch(e){ DT.items=[]; } dtRender(); }
+const dtNoteFor=(t,by,byName)=>{ if(t&&t.createdBy&&t.createdBy!==by) return BE.tkNote({to:t.createdBy,by,byName,taskId:t.id||'',title:t.title||'',at:Date.now()}).catch(()=>{}); };
+async function dtNotes(){ if(!dtOn()||!ME.uid) return; try{ const l=(await BE.tkNotes(ME.uid)).sort((a,b)=>(b.at||0)-(a.at||0)); const old=new Set((DT.notes||[]).map(n=>n.id)); if(DT._nn&&l.some(n=>!old.has(n.id))) toast('🔔 '+l.find(n=>!old.has(n.id)).byName+' أنهى مهمة'); DT._nn=1; DT.notes=l; }catch(e){ DT.notes=[]; } dtNoteRender(); }
+function dtNoteRender(){ const el=$('dtn'); if(!el) return; const L=DT.notes||[]; if(!L.length){ el.hidden=true; return; }
+  const tm=t=>{ const d=new Date(t||0); return d.toLocaleString('ar-EG',{timeZone:'Africa/Cairo',day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'}); };
+  el.hidden=false; el.innerHTML=`<h3>🔔 إشعارات المهام <small><button type="button" class="clr" id="dtn_clr">مسح الكل</button></small></h3>${L.slice(0,12).map(n=>`<div class="dti"><button type="button" data-dn="${esc(n.id)}" title="إخفاء">✕</button><div class="dn"><b>${esc(n.byName||'مستخدم')}</b> أنهى: ${esc(n.title)}<small>${esc(tm(n.at))}</small></div></div>`).join('')}${L.length>12?`<div class="dtm">+ ${L.length-12} إشعار تاني</div>`:''}`;
+  el.querySelectorAll('[data-dn]').forEach(b=>b.onclick=async()=>{ try{ await BE.tkNoteDel(b.dataset.dn); DT.notes=DT.notes.filter(x=>x.id!==b.dataset.dn); dtNoteRender(); }catch(e){ toast(authMsg(e),true); } });
+  $('dtn_clr').onclick=async()=>{ try{ await Promise.all((DT.notes||[]).map(n=>BE.tkNoteDel(n.id))); DT.notes=[]; dtNoteRender(); }catch(e){ toast(authMsg(e),true); } }; }
 function dtRender(){ const el=$('dtw'); if(!el) return; const day=dtDay(), L=DT.items.filter(t=>t.rentAuto||!t.due||t.due<=day);
   if(!L.length){ el.hidden=true; return; } const dn=t=>t.rentAuto?!!t.done:t.lastDone===day, open=L.filter(t=>!dn(t)), done=L.filter(dn);
   if(dtHour()<8){ el.hidden=false; el.innerHTML=`<h3>📋 مهامك اليومية</h3><div class="dtm">هتظهر لك مهام النهارده الساعة 8 ص ⏰</div>`; return; }
   const it=(t,ok)=>`<div class="dti${ok?' ok':''}"><button type="button" data-dt="${esc(t.id)}" data-on="${ok?0:1}" title="${ok?'إلغاء':'تم'}">${ok?'✓':''}</button><div class="dn">${esc(t.title)}${t.notes?`<small>${esc(t.notes)}</small>`:''}${t.rentAuto&&!ok&&t.due&&t.due<dtDay()?'<small style="color:#fecaca;font-weight:700">⚠ متأخر</small>':''}</div></div>`;
   el.hidden=false; el.innerHTML=`<h3>📋 مهامك <small>${done.length} / ${L.length} تم</small></h3>${open.map(t=>it(t,0)).join('')}${open.length?'':'<div class="dtm">✅ خلّصت كل مهام النهارده — هتظهر لك تاني بكرة الساعة 8 ص</div>'}${done.length?`<details ${open.length?'':'open'}><summary class="dtm" style="cursor:pointer">المنتهية النهارده (${done.length})</summary>${done.map(t=>it(t,1)).join('')}</details>`:''}`;
   el.querySelectorAll('[data-dt]').forEach(b=>b.onclick=async()=>{ const id=b.dataset.dt, on=b.dataset.on==='1', t=DT.items.find(x=>x.id===id); if(!t) return; b.disabled=true;
-    try{ if(t.rentAuto){ await BE.tkFin(id,on,ME.name||ME.email||''); t.done=on; } else { await BE.tkDone(id,dtDay(),ME.name||ME.email||'',on); t.lastDone=on?dtDay():''; } dtRender(); if(on) toast('تم ✓'); }catch(e){ b.disabled=false; toast(authMsg(e),true); } }); }
-function dtStart(){ clearInterval(DT.tm); DT.tm=setInterval(()=>{ if(!$('dtw')||$('home').hidden){ return; } if(!DT._n||Date.now()-DT._n>300000){ DT._n=Date.now(); dtLoad(); } else dtRender(); },60000); DT._n=Date.now(); dtRender(); dtLoad(); }
+    try{ if(t.rentAuto){ await BE.tkFin(id,on,ME.name||ME.email||''); t.done=on; } else { await BE.tkDone(id,dtDay(),ME.name||ME.email||'',on); t.lastDone=on?dtDay():''; } if(on) dtNoteFor(t,ME.uid,ME.name||ME.email||''); dtRender(); if(on) toast('تم ✓'); }catch(e){ b.disabled=false; toast(authMsg(e),true); } }); }
+function dtStart(){ clearInterval(DT.tm); DT.tm=setInterval(()=>{ if(!$('dtw')||$('home').hidden){ return; } if(!DT._n||Date.now()-DT._n>300000){ DT._n=Date.now(); dtLoad(); } else dtRender(); dtNotes(); },60000); DT._n=Date.now(); dtRender(); dtLoad(); dtNotes(); }
 function showHome(){
   CUR={mod:null,sub:null}; $('mod').hidden=true; $('adm').hidden=true; $('home').hidden=false; $('subnav').innerHTML=''; $('modTitle').textContent='أوباك — الموارد البشرية والشؤون الإدارية';
   const apps=HOME_ORDER.filter(k=>MODS[k]&&canMod(k));
   const tile=m=>`<a class="app" href="#/${m}" tabindex="0"><div class="ic" style="background:${MODS[m].color}">${ICONS[m]}</div>${MODS[m].title}</a>`;
-  $('home').innerHTML=apps.length?`<div class="hgroup"><div class="hrow">${apps.map(tile).join('')}${pwaStandalone()?'':'<a class="app" id="pwaTile" tabindex="0" style="cursor:pointer"><div class="ic" style="background:#0f766e"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/></svg></div>تنزيل التطبيق</a>'}</div></div><div class="dtw" id="dtw" hidden></div>`:'<div id="homeEmpty">مفيش مديولات متاحة لحسابك. كلّم مسؤول النظام.</div>';
+  $('home').innerHTML=apps.length?`<div class="hgroup"><div class="hrow">${apps.map(tile).join('')}${pwaStandalone()?'':'<a class="app" id="pwaTile" tabindex="0" style="cursor:pointer"><div class="ic" style="background:#0f766e"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/></svg></div>تنزيل التطبيق</a>'}</div></div><div class="dtcol"><div class="dtw dtn" id="dtn" hidden></div><div class="dtw" id="dtw" hidden></div></div>`:'<div id="homeEmpty">مفيش مديولات متاحة لحسابك. كلّم مسؤول النظام.</div>';
   if(apps.length) dtStart();
 }
 function openModule(m,sub){
@@ -11969,8 +11984,9 @@ $('tk-form').addEventListener('submit', async e => {
 });
 window.toggleTask = async (id, done) => {
   const tt = S.tasks.find(x => x.id === id);
-  if (tt && tt.rec) { const day = tkToday(); try { await updateDoc(doc(db, 'tasks', id), { lastDone: done ? day : '', lastDoneAt: done ? Date.now() : 0, doneByName: done ? P.name : '', doneDates: done ? arrayUnion(day) : arrayRemove(day) }); } catch (err) { toast(errMsg(err), 'error'); } return; }
-  try { await updateDoc(doc(db, 'tasks', id), { done, doneAt: done ? Date.now() : 0, doneByName: done ? P.name : '' }); } catch (err) { toast(errMsg(err), 'error'); }
+  const note = () => { if (done && tt && tt.createdBy && tt.createdBy !== P.uid) setDoc(doc(collection(db, 'taskNotes')), { to: tt.createdBy, by: P.uid, byName: P.name, taskId: id, title: tt.title || '', at: Date.now() }).catch(() => { }); };
+  if (tt && tt.rec) { const day = tkToday(); try { await updateDoc(doc(db, 'tasks', id), { lastDone: done ? day : '', lastDoneAt: done ? Date.now() : 0, doneByName: done ? P.name : '', doneDates: done ? arrayUnion(day) : arrayRemove(day) }); note(); } catch (err) { toast(errMsg(err), 'error'); } return; }
+  try { await updateDoc(doc(db, 'tasks', id), { done, doneAt: done ? Date.now() : 0, doneByName: done ? P.name : '' }); note(); } catch (err) { toast(errMsg(err), 'error'); }
 };
 /* --- ربط تقويم جوجل (قراءة فقط): الأحداث تظهر كمهام ويمكن تعليمها منتهية داخل الموقع --- */
 S.gcal = [];
