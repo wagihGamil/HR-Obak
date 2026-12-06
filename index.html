@@ -9805,7 +9805,7 @@ function clPrev() {
   t.textContent = fmt(b.total); $('cl-words').textContent = b.total ? clTxt(b.total) : '';
   $('cl-prev').innerHTML = `<div class="text-center font-extrabold text-lg">مطالبة صرف</div><div class="text-center font-bold mb-3 text-slate-600">عن شهر ${esc(b.per)}</div><div><b>من :</b> ${esc(b.h.from)}</div><div><b>إلى :</b> ${esc(b.h.to)}</div><div class="mb-2"><b>الموضوع :</b> ${esc(b.h.subj)}</div>
     ${b.items.map(x => `<div class="mb-1">${esc(x)}</div>`).join('') || '<div class="text-slate-400">علّم على الشقق اللي عاوز تضمها للمطالبة</div>'}
-    <div class="mt-3"><b>التاريخ :</b> ${esc(b.date)}</div><div>- ${esc(b.last)}</div><div class="mt-2">${esc(b.h.closing)}</div>`;
+    <div class="mt-3"><b>التاريخ :</b> ${esc(b.date)}</div><div>- ${esc(b.last)}</div><div class="mt-2 text-center font-bold">${esc(b.h.closing)}</div>`;
 }
 const clCon = aptId => (S.docs || []).filter(d => d.aptId === aptId && d.category === 'عقد إيجار').sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
 async function clConPages(d) { // صفحات العقد كصور: صورة مباشرة أو PDF مرسوم صفحة صفحة
@@ -9826,9 +9826,9 @@ async function clPrint() {
     if (miss.length) toast('مرفقات ناقصة: ' + miss.join('، '), 'warning'); }
   const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden';
   fr.srcdoc = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مطالبة صرف</title><style>@page{size:A4 portrait;margin:18mm 16mm}body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:17px;line-height:2.1;color:#000;margin:0}
-    h1{text-align:center;font-size:24px;margin:0 0 4px;text-decoration:underline}.pm{text-align:center;font-size:19px;font-weight:700;margin:0 0 14px}.l{margin:0}.it{margin:6px 0;text-align:justify}.sig{display:flex;justify-content:space-between;margin-top:44px;font-weight:700}.att{page-break-before:always;text-align:center}.att .ah{font-size:13px;font-weight:700;margin-bottom:6px;line-height:1.5}.att img{max-width:100%;max-height:245mm;object-fit:contain}</style></head><body>
-    <h1>مطالبة صرف</h1><div class="pm">عن شهر ${esc(b.per)}</div><p class="l"><b>من :</b> ${esc(b.h.from)}</p><p class="l"><b>إلى :</b> ${esc(b.h.to)}</p><p class="l"><b>الموضوع :</b> ${esc(b.h.subj)}</p>
-    ${b.items.map(x => `<p class="it">${esc(x)}</p>`).join('')}<p class="l"><b>التاريخ :</b> ${esc(b.date)}</p><p class="it">- ${esc(b.last)}</p><p class="l">${esc(b.h.closing)}</p>${attHtml}</body></html>`;
+    h1{text-align:center;font-size:24px;margin:0 0 4px;text-decoration:underline}.pm{text-align:center;font-size:19px;font-weight:700;margin:0 0 14px}.l{margin:0}.it{margin:6px 0;text-align:justify}.sig{display:flex;justify-content:space-between;margin-top:44px;font-weight:700}.lh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.lh img{height:17mm;width:auto}.lh img.og{height:15mm}.ct{text-align:center;margin-top:10px;font-weight:700}.att{page-break-before:always;text-align:center}.att .ah{font-size:13px;font-weight:700;margin-bottom:6px;line-height:1.5}.att img{max-width:100%;max-height:245mm;object-fit:contain}</style></head><body>
+    <div class="lh"><img src="${TOLIDO_LOGO}" alt="Tolido"><img src="${ID_IMG.logo}" alt="Obak" class="og"></div><h1>مطالبة صرف</h1><div class="pm">عن شهر ${esc(b.per)}</div><p class="l"><b>من :</b> ${esc(b.h.from)}</p><p class="l"><b>إلى :</b> ${esc(b.h.to)}</p><p class="l"><b>الموضوع :</b> ${esc(b.h.subj)}</p>
+    ${b.items.map(x => `<p class="it">${esc(x)}</p>`).join('')}<p class="l"><b>التاريخ :</b> ${esc(b.date)}</p><p class="it">- ${esc(b.last)}</p><p class="ct">${esc(b.h.closing)}</p>${attHtml}</body></html>`;
   fr.onload = () => setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('تعذر فتح الطباعة', 'error'); } setTimeout(() => fr.remove(), 60000); }, attHtml ? 900 : 250);
   document.body.appendChild(fr);
 }
