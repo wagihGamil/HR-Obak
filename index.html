@@ -941,7 +941,7 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
             <input type="hidden" id="bf-item-id">
             <div><label class="block font-bold mb-1">اسم الصنف <span class="text-rose-500">*</span></label>
               <input type="text" id="bf-item-name" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
-            <div><label class="block font-bold mb-1">كود QR / باركود <span class="text-slate-400 font-normal">(اختياري)</span></label><div class="flex gap-2"><input type="text" id="bf-item-code" class="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl" dir="ltr"><button type="button" onclick="scanFor('bf','code')" class="flex-none px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl whitespace-nowrap">📷 مسح</button></div><p class="text-[11px] text-slate-500 mt-1">امسح الـ QR اللي على الصنف عشان يتربط بيه، وبعد كده المسح بيفتحه لوحده في الصرف والإضافة.</p></div>
+            <div><label class="block font-bold mb-1">كود QR / باركود <span class="text-slate-400 font-normal">(اختياري)</span></label><div class="flex gap-2"><input type="text" id="bf-item-code" class="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl" dir="ltr"><button type="button" onclick="scanFor('bf','code')" class="flex-none px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl whitespace-nowrap">📷 مسح</button></div><p class="text-[11px] text-slate-500 mt-1">امسح الـ QR اللي على الصنف عشان يتربط بيه، وبعد كده المسح بيفتحه لوحده في الصرف والإضافة.</p><label class="flex items-center gap-2 mt-2 text-xs font-bold text-slate-700 cursor-pointer"><input type="checkbox" id="bf-item-auto" checked> لو مفيش باركود، اعمل كود فريد للصنف تلقائيًا (BF-00001)</label></div>
             <div class="grid grid-cols-2 gap-3">
               <div><label class="block font-bold mb-1">الوحدة</label>
                 <input type="text" id="bf-item-unit" placeholder="كوب / علبة / كيلو" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
@@ -1137,7 +1137,7 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
             <input type="hidden" id="st-item-id">
             <div><label class="block font-bold mb-1">اسم الصنف <span class="text-rose-500">*</span></label>
               <input type="text" id="st-item-name" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
-            <div><label class="block font-bold mb-1">كود QR / باركود <span class="text-slate-400 font-normal">(اختياري)</span></label><div class="flex gap-2"><input type="text" id="st-item-code" class="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl" dir="ltr"><button type="button" onclick="scanFor('st','code')" class="flex-none px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl whitespace-nowrap">📷 مسح</button></div><p class="text-[11px] text-slate-500 mt-1">امسح الـ QR اللي على الصنف عشان يتربط بيه، وبعد كده المسح بيفتحه لوحده في الصرف والإضافة.</p></div>
+            <div><label class="block font-bold mb-1">كود QR / باركود <span class="text-slate-400 font-normal">(اختياري)</span></label><div class="flex gap-2"><input type="text" id="st-item-code" class="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl" dir="ltr"><button type="button" onclick="scanFor('st','code')" class="flex-none px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl whitespace-nowrap">📷 مسح</button></div><p class="text-[11px] text-slate-500 mt-1">امسح الـ QR اللي على الصنف عشان يتربط بيه، وبعد كده المسح بيفتحه لوحده في الصرف والإضافة.</p><label class="flex items-center gap-2 mt-2 text-xs font-bold text-slate-700 cursor-pointer"><input type="checkbox" id="st-item-auto" checked> لو مفيش باركود، اعمل كود فريد للصنف تلقائيًا (ST-00001)</label></div>
             <div class="grid grid-cols-2 gap-3">
               <div><label class="block font-bold mb-1">الوحدة</label>
                 <input type="text" id="st-item-unit" placeholder="علبة / دستة / رزمة" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
@@ -11354,6 +11354,11 @@ $('bf-item-form').addEventListener('submit', async e => {
   if (!name || isNaN(opening) || opening < 0) return toast('بيانات الصنف غير صحيحة', 'warning');
   if (S.bItems.some(x => x.id !== id && bfNorm(x.name) === bfNorm(name))) return toast('يوجد صنف بنفس الاسم', 'warning');
   { const cd = ($('bf-item-code').value || '').trim(); if (cd && S.bItems.some(x => x.id !== id && x.code && bfNorm(x.code) === bfNorm(cd))) return toast('الكود ده مربوط بصنف تاني', 'warning'); }
+  if (!($('bf-item-code').value || '').trim()) {
+    const old = id ? (S.bItems.find(x => x.id === id) || {}).code : '';
+    if (old) $('bf-item-code').value = old;
+    else if ($('bf-item-auto') && $('bf-item-auto').checked) { let n = S.bItems.reduce((m, x) => { const r = /^BF-(\d+)$/i.exec(String(x.code || '').trim()); return r ? Math.max(m, +r[1]) : m; }, 0), c; do { n++; c = 'BF-' + String(n).padStart(5, '0'); } while (S.bItems.some(x => x.code && bfNorm(x.code) === bfNorm(c))); $('bf-item-code').value = c; }
+  }
   try {
     const ref = id ? doc(db, 'buffetItems', id) : doc(collection(db, 'buffetItems'));
     await setDoc(ref, { name, code: ($('bf-item-code').value || '').trim(), unit: $('bf-item-unit').value.trim(), opening, fl: { drink: $('bf-fl-drink').checked || $('bf-fl-coffee').checked || $('bf-fl-milk').checked || $('bf-fl-water').checked, coffee: $('bf-fl-coffee').checked, milk: $('bf-fl-milk').checked, water: $('bf-fl-water').checked }, createdAt: id ? (S.bItems.find(x => x.id === id) || {}).createdAt || Date.now() : Date.now() });
@@ -11681,6 +11686,11 @@ $('st-item-form').addEventListener('submit', async e => {
   if (!name || isNaN(opening) || opening < 0) return toast('بيانات الصنف غير صحيحة', 'warning');
   if (S.sItems.some(x => x.id !== id && stNorm(x.name) === stNorm(name))) return toast('يوجد صنف بنفس الاسم', 'warning');
   { const cd = ($('st-item-code').value || '').trim(); if (cd && S.sItems.some(x => x.id !== id && x.code && stNorm(x.code) === stNorm(cd))) return toast('الكود ده مربوط بصنف تاني', 'warning'); }
+  if (!($('st-item-code').value || '').trim()) {
+    const old = id ? (S.sItems.find(x => x.id === id) || {}).code : '';
+    if (old) $('st-item-code').value = old;
+    else if ($('st-item-auto') && $('st-item-auto').checked) { let n = S.sItems.reduce((m, x) => { const r = /^ST-(\d+)$/i.exec(String(x.code || '').trim()); return r ? Math.max(m, +r[1]) : m; }, 0), c; do { n++; c = 'ST-' + String(n).padStart(5, '0'); } while (S.sItems.some(x => x.code && stNorm(x.code) === stNorm(c))); $('st-item-code').value = c; }
+  }
   try {
     const ref = id ? doc(db, 'stationeryItems', id) : doc(collection(db, 'stationeryItems'));
     await setDoc(ref, { name, code: ($('st-item-code').value || '').trim(), unit: $('st-item-unit').value.trim(), opening, createdAt: id ? (S.sItems.find(x => x.id === id) || {}).createdAt || Date.now() : Date.now() });
