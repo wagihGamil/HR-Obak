@@ -1330,6 +1330,7 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
         <div class="flex flex-wrap gap-2 items-center">
           <button type="button" id="tk-gcal-btn" data-admin onclick="connectGcal()" class="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl text-xs font-bold"><i class="fa-brands fa-google text-rose-500"></i> <span id="tk-gcal-label">ربط تقويم جوجل</span></button>
           <button type="button" id="tk-gcal-off" onclick="disconnectGcal()" class="hidden px-2 py-1.5 text-slate-500 hover:text-rose-600 text-xs" title="فصل التقويم"><i class="fa-solid fa-link-slash"></i></button>
+          <select id="tk-view" data-admin class="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs" title="طريقة العرض"><option value="emp">عرض حسب الموظف</option><option value="date">عرض حسب الموعد</option></select>
           <select id="tk-sort" class="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs" title="ترتيب المهام"><option value="auto">ترتيب تلقائي (بالتاريخ)</option><option value="manual">ترتيب يدوي بالأولوية (سحب وإفلات)</option></select>
           <select id="tk-filter" class="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs">
             <option value="open">المفتوحة</option><option value="focus">تركيز: اليوم والمتأخرة</option><option value="late">المتأخرة</option><option value="done">المنتهية</option><option value="all">الكل</option></select>
@@ -12124,7 +12125,9 @@ function renderTasks() {
   const rows = all.filter(x => (f === 'all' || (f === 'open' && !x.done) || (f === 'focus' && (x.late || x.today)) || (f === 'late' && x.late) || (f === 'done' && x.done))
     && (src === 'all' || x.kind === src) && tkWhoOk(x) && (!q || (x.title + ' ' + x.notes).toLowerCase().includes(q)))
     .sort((a, b) => (a.done - b.done) || (tkCr(b) - tkCr(a)) || (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || ''));
-  const man = tkManual(); $('tk-sort').value = man ? 'manual' : 'auto';
+  const vw = $('tk-view'); if (!vw._i) { vw._i = 1; try { vw.value = localStorage.getItem('tk_view') || 'emp'; } catch (e) { } if (!vw.value) vw.value = 'emp'; vw.addEventListener('change', () => { try { localStorage.setItem('tk_view', vw.value); } catch (e) { } renderTasks(); }); }
+  const empV = isAdmin() && vw.value === 'emp'; $('tk-sort').classList.toggle('hidden', empV);
+  const man = tkManual() && !empV; $('tk-sort').value = tkManual() ? 'manual' : 'auto';
   if (man) { const ix = x => { const i = TK_ORD.indexOf(tkKey(x)); return i < 0 ? -1 : i; }; rows.sort((a, b) => (a.done - b.done) || (ix(a) - ix(b)) || (tkCr(b) - tkCr(a))); }
   TK_ROWS = rows;
   const tkCard = x => {
@@ -12141,19 +12144,20 @@ function renderTasks() {
          ${!x.done ? `<button onclick="setReqStatus('${x.id}','معتمد')" class="px-1.5 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold text-[10px]">اعتماد</button>
          <button onclick="setReqStatus('${x.id}','مرفوض')" class="px-1.5 py-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded font-bold text-[10px]">رفض</button>` : `<span class="text-[10px] font-bold ${x.status === 'معتمد' ? 'text-emerald-700' : 'text-rose-600'}">${esc(x.status)}</span>`}`;
     const bc = x.done ? '#10b981' : x.late ? '#e11d48' : x.today ? '#f59e0b' : '#38bdf8';
-    return `<div class="flex items-start gap-2 px-2.5 py-1.5 border border-slate-200 rounded-xl ${x.done ? 'bg-slate-50 opacity-60' : 'bg-white'}" style="border-inline-start:4px solid ${bc}"${man && !x.done ? ` data-tkk="${esc(tkKey(x))}"` : ''}>
-      ${man && !x.done ? '<span class="tk-h" title="اسحب لتغيير الأولوية" style="cursor:grab;touch-action:none;user-select:none;color:#94a3b8;font-size:16px;line-height:1;padding:2px 2px 0">⋮⋮</span>' : ''}${check}
-      <div class="flex-1 min-w-0">
-        <div class="font-bold text-[13px] leading-tight ${x.kind !== 'req' && x.done ? 'line-through text-slate-400' : 'text-slate-900'}">${esc(x.title)}</div>
-        ${x.notes ? `<div class="text-[11px] text-slate-500 leading-tight">${esc(x.notes)}</div>` : ''}
-        <div class="flex flex-wrap items-center gap-1 mt-0.5 text-[10px]">
-          ${x.kind === 'task' && isAdmin() ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-bold"><i class="fa-solid fa-user"></i> ${(x.assignees || []).length ? esc(x.assignees.map(a => a === P.uid ? 'أنا' : tkUserName(a)).join('، ')) : 'لي فقط'}</span>${(x.assignees || []).some(a => a !== P.uid) ? `<button type="button" onclick="notifyTask('${x.id}')" class="px-1.5 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold">📨 إرسال تذكير</button>` : ''}` : ''}
-          ${x.kind === 'task' && x.done && x.doneByName ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold"><i class="fa-solid fa-check"></i> تم بواسطة ${esc(x.doneByName)}</span>` : ''}
-          ${x.kind === 'gcal' ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold"><i class="fa-brands fa-google"></i> ${x.isTask ? 'مهمة جوجل' : 'تقويم جوجل'}${x.cal ? ': ' + esc(x.cal) : ''}</span>` : ''}
-          ${x.kind === 'req' ? `<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 font-bold"><i class="fa-solid fa-receipt"></i> طلب من مشرف${x.by ? ': ' + esc(x.by) : ''}</span>` : ''}
-          ${x.rec ? `<span class="px-1.5 py-0.5 rounded font-bold bg-indigo-100 text-indigo-700">🔁 يومية${x.raw.due && x.raw.due > tkToday() ? ' — تبدأ ' + esc(x.raw.due) : ''}</span>` : `<span class="px-1.5 py-0.5 rounded font-bold ${dueCls}"><i class="fa-regular fa-calendar"></i> ${esc(x.due || 'بدون تاريخ')}${x.time ? ' ' + esc(x.time) : ''}${tkRel(x)}</span>`}
-        </div></div>
-      <div class="whitespace-nowrap flex items-center gap-1">${actions}</div></div>`;
+    const chip = (c, h) => `<span class="px-1.5 py-0.5 rounded font-bold whitespace-nowrap ${c}">${h}</span>`;
+    const bd = [
+      x.kind === 'task' && isAdmin() && !empV ? chip('bg-indigo-100 text-indigo-700', `<i class="fa-solid fa-user"></i> ${(x.assignees || []).length ? esc(x.assignees.map(a => a === P.uid ? 'أنا' : tkUserName(a)).join('، ')) : 'لي فقط'}`) : '',
+      x.kind === 'task' && x.done && x.doneByName ? chip('bg-emerald-100 text-emerald-700', `<i class="fa-solid fa-check"></i> ${esc(x.doneByName)}`) : '',
+      x.kind === 'gcal' ? chip('bg-rose-100 text-rose-700', `<i class="fa-brands fa-google"></i> ${x.isTask ? 'مهمة جوجل' : 'تقويم'}${x.cal ? ': ' + esc(x.cal) : ''}`) : '',
+      x.kind === 'req' ? chip('bg-violet-100 text-violet-700', `<i class="fa-solid fa-receipt"></i> طلب${x.by ? ': ' + esc(x.by) : ''}`) : '',
+      x.rec ? chip('bg-indigo-100 text-indigo-700', `🔁 يومية${x.raw.due && x.raw.due > tkToday() ? ' — تبدأ ' + esc(x.raw.due) : ''}`) : chip(dueCls, `<i class="fa-regular fa-calendar"></i> ${esc(x.due || 'بدون تاريخ')}${x.time ? ' ' + esc(x.time) : ''}${tkRel(x)}`)
+    ].join('');
+    const rem = x.kind === 'task' && isAdmin() && (x.assignees || []).some(a => a !== P.uid) ? `<button type="button" onclick="notifyTask('${x.id}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px]" title="إرسال تذكير للموظف">📨</button>` : '';
+    return `<div class="flex flex-wrap sm:flex-nowrap items-center gap-2 px-2.5 py-1 border border-slate-200 rounded-lg hover:bg-slate-50 ${x.done ? 'bg-slate-50 opacity-60' : 'bg-white'}" style="border-inline-start:3px solid ${bc}"${man && !x.done ? ` data-tkk="${esc(tkKey(x))}"` : ''}>
+      ${man && !x.done ? '<span class="tk-h" title="اسحب لتغيير الأولوية" style="cursor:grab;touch-action:none;user-select:none;color:#94a3b8;font-size:16px;line-height:1">⋮⋮</span>' : ''}${check}
+      <div class="flex-1 min-w-0 flex items-baseline gap-2"><span class="font-bold text-[12.5px] truncate ${x.kind !== 'req' && x.done ? 'line-through text-slate-400' : 'text-slate-900'}" title="${esc(x.title)}${x.notes ? ' — ' + esc(x.notes) : ''}">${esc(x.title)}</span>${x.notes ? `<span class="text-[11px] text-slate-400 truncate hidden md:inline" style="max-width:38%">${esc(x.notes)}</span>` : ''}</div>
+      <div class="flex items-center gap-1 text-[10px] flex-none flex-wrap">${bd}</div>
+      <div class="whitespace-nowrap flex items-center gap-1 flex-none">${rem}${actions}</div></div>`;
   };
   const today = tkToday(), dd = x => Math.round((new Date(x.due + 'T00:00:00') - new Date(today + 'T00:00:00')) / 864e5);
   const G = [
@@ -12164,10 +12168,26 @@ function renderTasks() {
     { k: 'nodate', t: '⚪ بدون تاريخ', c: '#475569', bg: '#f8fafc', f: x => !x.done && !x.due },
   ];
   const head = (g, n) => `<div class="flex items-center gap-2 px-2.5 py-0.5 rounded-lg font-extrabold text-xs" style="background:${g.bg};color:${g.c}">${g.t}<span class="px-2 rounded-full text-xs text-white" style="background:${g.c}">${n}</span></div>`;
-  let out = man ? (rows.some(x => !x.done) ? `<div class="space-y-1 mb-2" id="tk-man"><div class="flex items-center gap-2 px-2.5 py-0.5 rounded-lg font-extrabold text-xs" style="background:#eef2ff;color:#4338ca">⭐ الأولوية (الأعلى = الأهم) — اسحب ⋮⋮ لإعادة الترتيب</div>${rows.filter(x => !x.done).map(tkCard).join('')}</div>` : '') : G.map(g => { const l = rows.filter(g.f); return l.length ? `<div class="space-y-1 mb-2">${head(g, l.length)}${l.map(tkCard).join('')}</div>` : ''; }).join('');
+  const empSecs = () => {
+    const allF = all.filter(x => (src === 'all' || x.kind === src) && tkWhoOk(x) && (!q || (x.title + ' ' + x.notes).toLowerCase().includes(q)));
+    const keyOf = x => x.kind === 'gcal' ? ['gcal'] : x.kind === 'req' ? ['req'] : ((x.assignees || []).length ? x.assignees : [P.uid]);
+    const nameOf = k => k === 'gcal' ? '📅 تقويم جوجل' : k === 'req' ? '🧾 طلبات المشرفين' : '👤 ' + (k === P.uid ? 'أنا (مهامي)' : tkUserName(k));
+    const M = new Map(); allF.forEach(x => keyOf(x).forEach(k => { const o = M.get(k) || { k, all: [] }; o.all.push(x); M.set(k, o); }));
+    const shown = new Set(rows.map(x => tkKey(x)));
+    const list = [...M.values()].map(o => { o.rows = o.all.filter(x => shown.has(tkKey(x))).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || '')); o.late = o.all.filter(x => !x.done && x.late).length; o.today = o.all.filter(x => !x.done && x.today).length; o.open = o.all.filter(x => !x.done).length; o.done = o.all.filter(x => x.done).length; return o; })
+      .filter(o => o.rows.length).sort((a, b) => (b.late - a.late) || (b.today - a.today) || (b.open - a.open) || nameOf(a.k).localeCompare(nameOf(b.k), 'ar'));
+    return list.map(o => {
+      const pct = o.all.length ? Math.round(o.done / o.all.length * 100) : 0, col = TK_COL[o.k], op = o.rows.filter(x => !x.done), dn = o.rows.filter(x => x.done);
+      return `<div class="mb-2.5 border border-slate-200 rounded-xl overflow-hidden"><div data-tkcol="${esc(o.k)}" class="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-slate-100 cursor-pointer select-none"><span class="text-[10px] text-slate-500">${col ? '◀' : '▼'}</span><b class="text-[13px] text-slate-800">${esc(nameOf(o.k))}</b>
+        <span class="px-2 rounded-full text-[10px] font-bold bg-sky-100 text-sky-700">مفتوحة ${o.open}</span>${o.late ? `<span class="px-2 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">متأخرة ${o.late}</span>` : ''}${o.today ? `<span class="px-2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">اليوم ${o.today}</span>` : ''}<span class="px-2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">منتهية ${o.done}</span>
+        <span class="flex items-center gap-1.5 ms-auto text-[10px] text-slate-500"><span class="inline-block w-20 h-1.5 bg-slate-300 rounded-full overflow-hidden"><i class="block h-full bg-emerald-500" style="width:${pct}%"></i></span>${pct}% إنجاز</span></div>
+        ${col ? '' : `<div class="p-1.5 space-y-1">${op.map(tkCard).join('')}${dn.length ? `<details class="pt-0.5"><summary class="cursor-pointer text-[11px] text-emerald-700 font-bold px-1">✅ المنتهية (${dn.length})</summary><div class="space-y-1 mt-1">${dn.map(tkCard).join('')}</div></details>` : ''}</div>`}</div>`; }).join('');
+  };
+  let out = empV ? empSecs() : man ? (rows.some(x => !x.done) ? `<div class="space-y-1 mb-2" id="tk-man"><div class="flex items-center gap-2 px-2.5 py-0.5 rounded-lg font-extrabold text-xs" style="background:#eef2ff;color:#4338ca">⭐ الأولوية (الأعلى = الأهم) — اسحب ⋮⋮ لإعادة الترتيب</div>${rows.filter(x => !x.done).map(tkCard).join('')}</div>` : '') : G.map(g => { const l = rows.filter(g.f); return l.length ? `<div class="space-y-1 mb-2">${head(g, l.length)}${l.map(tkCard).join('')}</div>` : ''; }).join('');
   const dn = rows.filter(x => x.done);
-  if (dn.length) out += `<details class="mb-2" ${f === 'done' ? 'open' : ''}><summary class="cursor-pointer px-2.5 py-0.5 rounded-lg font-extrabold text-xs bg-emerald-50 text-emerald-700">✅ المنتهية <span class="px-2 rounded-full text-xs text-white bg-emerald-600">${dn.length}</span> <span class="text-[11px] font-normal">(اضغط للعرض)</span></summary><div class="space-y-1 mt-1">${dn.map(tkCard).join('')}</div></details>`;
+  if (dn.length && !empV) out += `<details class="mb-2" ${f === 'done' ? 'open' : ''}><summary class="cursor-pointer px-2.5 py-0.5 rounded-lg font-extrabold text-xs bg-emerald-50 text-emerald-700">✅ المنتهية <span class="px-2 rounded-full text-xs text-white bg-emerald-600">${dn.length}</span> <span class="text-[11px] font-normal">(اضغط للعرض)</span></summary><div class="space-y-1 mt-1">${dn.map(tkCard).join('')}</div></details>`;
   $('tk-list').innerHTML = out || `<p class="p-8 text-center text-slate-400 text-xs">لا توجد مهام</p>`;
+  $('tk-list').querySelectorAll('[data-tkcol]').forEach(h => h.onclick = () => { TK_COL[h.dataset.tkcol] = !TK_COL[h.dataset.tkcol]; renderTasks(); });
 }
 function tkRel(x) {
   if (x.done || !x.due) return '';
@@ -12175,7 +12195,7 @@ function tkRel(x) {
   return n < 0 ? ` — متأخرة ${-n} يوم` : n === 0 ? ' — اليوم' : n === 1 ? ' — غدًا' : ` — بعد ${n} يوم`;
 }
 ['tk-filter', 'tk-src'].forEach(id => $(id).addEventListener('change', renderTasks));
-let TK_ORD = [];
+let TK_ORD = [], TK_COL = {};
 const tkKey = x => x.kind + ':' + x.id;
 const tkManual = () => { try { return localStorage.getItem('tk_sort') === 'manual'; } catch (e) { return false; } };
 $('tk-sort').addEventListener('change', () => { try { localStorage.setItem('tk_sort', $('tk-sort').value); } catch (e) { } renderTasks(); });
