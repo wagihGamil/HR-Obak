@@ -1198,22 +1198,21 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
       <div class="lg:col-span-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-fit">
         <h3 class="text-sm font-bold pb-3 mb-4 border-b border-slate-100 flex items-center gap-2"><i class="fa-solid fa-pen-ruler text-brand-600"></i><span>تسجيل عملية صرف</span></h3>
         <form id="st-issue-form" class="space-y-3.5 text-xs">
-          <div><label class="block font-bold mb-1">الموظف المخوّل <span class="text-rose-500">*</span></label>
-            <select id="st-issue-auth" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></select></div>
-          <div><label class="block font-bold mb-1">الصنف <span class="text-rose-500">*</span></label>
-            <div class="flex gap-2"><select id="st-issue-item" required class="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></select><button type="button" onclick="scanFor('st','issue')" class="flex-none px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl whitespace-nowrap">📷 مسح</button></div>
+          <div><label class="block font-bold mb-1">الصنف</label>
+            <div class="flex gap-2"><select id="st-issue-item" class="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></select><button type="button" onclick="scanFor('st','issue')" class="flex-none px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl whitespace-nowrap">📷 مسح</button></div>
             <p id="st-issue-hint" class="text-[11px] text-slate-500 mt-1"></p></div>
-          <div><label class="block font-bold mb-1">الكمية <span class="text-rose-500">*</span></label>
-            <input type="number" id="st-issue-qty" required min="0" step="any" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
+          <div class="flex gap-2 items-end"><div class="flex-1"><label class="block font-bold mb-1">الكمية</label>
+            <input type="number" id="st-issue-qty" min="0" step="any" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
+            <button type="button" id="st-cart-add" class="flex-none px-4 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 font-bold rounded-xl">➕ إضافة للقائمة</button></div>
+          <div id="st-cart"></div>
           <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between">
             <span class="font-bold text-slate-600"><i class="fa-regular fa-clock ml-1"></i> التاريخ والوقت (تلقائي)</span>
             <span id="st-issue-clock" class="font-bold text-slate-800"></span></div>
+          <div><label class="block font-bold mb-1">المستلم <span class="text-slate-400 font-normal">(الاسم بيظهر في الإيصال)</span></label>
+            <input type="text" id="st-issue-recv" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
           <div><label class="block font-bold mb-1">ملاحظات</label>
             <input type="text" id="st-issue-note" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
-          <div><label class="block font-bold mb-1">المرفق <span class="text-rose-500">*</span></label>
-            <input type="file" id="st-issue-file" required class="w-full text-xs file:ml-2 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-slate-200 file:font-bold">
-            <p class="text-[11px] text-slate-500 mt-1">إذن الصرف أو صورة التوقيع/الاستلام (حتى 5 ميجابايت).</p></div>
-          <button type="submit" id="st-issue-btn" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl"><i class="fa-solid fa-check ml-1"></i> تسجيل الصرف</button>
+          <button type="submit" id="st-issue-btn" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl"><i class="fa-solid fa-print ml-1"></i> تسجيل الصرف وطباعة الإيصال</button>
         </form>
       </div>
       <div class="lg:col-span-8 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
@@ -1228,7 +1227,7 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
         <div class="overflow-x-auto custom-scrollbar">
           <table class="w-full text-right text-xs">
             <thead><tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-              <th class="p-2.5">التاريخ</th><th class="p-2.5">الوقت</th><th class="p-2.5">الموظف</th><th class="p-2.5">الصنف</th><th class="p-2.5">الكمية</th><th class="p-2.5">سُجّل بواسطة</th><th class="p-2.5 text-center">المرفق</th>
+              <th class="p-2.5">التاريخ</th><th class="p-2.5">الوقت</th><th class="p-2.5">المستلم</th><th class="p-2.5">الصنف</th><th class="p-2.5">الكمية</th><th class="p-2.5">سُجّل بواسطة</th><th class="p-2.5 text-center">إيصال / مرفق</th>
             </tr></thead>
             <tbody id="st-iss-body" class="divide-y divide-slate-100"></tbody>
           </table>
@@ -11425,9 +11424,10 @@ function scnLink(pre, mode, code) {
   };
 }
 function scnQty(pre, mode, it) {
-  const c = SCN[pre]; const auth = mode === 'issue' ? c.auth().find(a => a.id === $(pre + '-issue-auth').value) : null;
+  const c = SCN[pre]; const stI = pre === 'st' && mode === 'issue'; const auth = mode === 'issue' && !stI ? c.auth().find(a => a.id === $(pre + '-issue-auth').value) : null;
   let max = Infinity, info = `الرصيد الحالي: <b>${c.num(c.bal(it))}</b> ${esc(it.unit || '')}`;
-  if (mode === 'issue') {
+  if (stI) { max = c.bal(it); if (!(max > 0)) return toast('رصيد الصنف ده خلص', 'error'); }
+  else if (mode === 'issue') {
     const lim = c.lim ? c.lim(auth, it) : (Number((auth.limits || {})[it.id]) || 0); if (!(lim > 0)) return toast((pre === 'bf' && auth.cat && bfPolBlock(auth, it)) || 'الصنف ده مش مصرّح لهذا الموظف', 'error');
     const rem = c.rem(auth, it.id); max = Math.min(rem, c.bal(it)); info += `<br>المتاح لـ <b>${esc(auth.name)}</b>: <b>${c.num(rem)}</b> (${c.per(auth.period)})`;
     if (!(max > 0)) return toast('مفيش كمية متاحة من الصنف ده للموظف (الحد أو الرصيد خلص)', 'error');
@@ -11444,6 +11444,7 @@ function scnQty(pre, mode, it) {
   const ok = () => {
     const qty = parseFloat(inp.value); if (!(qty > 0)) return toast('اكتب كمية صحيحة', 'warning');
     if (qty > max) return toast('الكمية أكبر من المتاح (' + c.num(max) + ')', 'error');
+    if (stI) { ov.remove(); if (window.stCartAdd(it.id, qty)) toast('اتضاف للقائمة ✓ — امسح صنف تاني أو اضغط «تسجيل الصرف وطباعة الإيصال»', 'success'); return; }
     ov.remove(); const sel = $(`${pre}-${mode}-item`); sel.value = it.id;
     if (sel.value !== it.id) return toast('الصنف مش متاح في القايمة', 'error');
     sel.dispatchEvent(new Event('change', { bubbles: true })); $(`${pre}-${mode}-qty`).value = qty;
@@ -11454,7 +11455,7 @@ function scnQty(pre, mode, it) {
 }
 window.scanFor = (pre, mode) => {
   const c = SCN[pre];
-  if (mode === 'issue' && !$(pre + '-issue-auth').value) return toast('اختار الموظف المخوّل الأول', 'warning');
+  if (mode === 'issue' && pre !== 'st' && !$(pre + '-issue-auth').value) return toast('اختار الموظف المخوّل الأول', 'warning');
   if (mode === 'recv' && !isAdmin()) return toast('الإضافة للمدير فقط', 'warning');
   scnOpen(code => {
     if (mode === 'code') { const inp = $(pre + '-item-code'); const cur = $(pre + '-item-id').value; const dup = c.items().find(x => x.id !== cur && x.code && c.norm(x.code) === c.norm(code)); if (dup) return toast('الكود ده مربوط بصنف «' + dup.name + '»', 'warning'); inp.value = code; return toast('تم قراءة الكود ✓ — اضغط حفظ الصنف', 'success'); }
@@ -11967,47 +11968,73 @@ async function stDeleteWithChunks(colName, id) {
 
 /* --- المنصرف --- */
 setInterval(() => { const c = $('st-issue-clock'); if (c && currentModule === 'stationery') { const d = new Date(); c.textContent = stDate(d) + ' — ' + stTime(d); } }, 1000);
+let ST_CART = [];
 function renderStIssueForm() {
-  const selA = $('st-issue-auth'), curA = selA.value;
-  selA.innerHTML = `<option value="">-- اختر الموظف --</option>` + [...S.sAuth].sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(a => `<option value="${a.id}">${esc(a.name)}${a.job ? ' — ' + esc(a.job) : ''}</option>`).join('');
-  selA.value = curA; refreshStIssueItems();
+  const sel = $('st-issue-item'), cur = sel.value;
+  sel.innerHTML = `<option value="">-- اختر الصنف --</option>` + stSortedItems().map(it => `<option value="${it.id}">${esc(it.name)} — رصيد ${stNum(stBalance(it))}${it.unit ? ' ' + esc(it.unit) : ''}</option>`).join('');
+  sel.value = S.sItems.some(i => i.id === cur) ? cur : ''; updateStHint(); renderStCart();
   const d = new Date(); $('st-issue-clock').textContent = stDate(d) + ' — ' + stTime(d);
 }
-function refreshStIssueItems() {
-  const auth = S.sAuth.find(a => a.id === $('st-issue-auth').value);
-  const sel = $('st-issue-item'), cur = sel.value;
-  if (!auth) { sel.innerHTML = `<option value="">-- اختر الموظف أولاً --</option>`; $('st-issue-hint').textContent = ''; return; }
-  const allowed = stSortedItems().filter(it => Number((auth.limits || {})[it.id]) > 0);
-  sel.innerHTML = allowed.length ? `<option value="">-- اختر الصنف --</option>` + allowed.map(it => `<option value="${it.id}">${esc(it.name)}</option>`).join('')
-    : `<option value="">لا توجد أصناف مصرّح بها لهذا الموظف</option>`;
-  sel.value = allowed.some(i => i.id === cur) ? cur : '';
-  updateStHint();
-}
 function updateStHint() {
-  const auth = S.sAuth.find(a => a.id === $('st-issue-auth').value), it = S.sItems.find(x => x.id === $('st-issue-item').value);
-  $('st-issue-hint').textContent = (auth && it)
-    ? `المتاح لهذا الموظف: ${stNum(stRemaining(auth, it.id))} من حد ${stNum(auth.limits[it.id])} (${stPeriodLabel(auth.period)}) — رصيد المخزن: ${stNum(stBalance(it))} ${it.unit || ''}` : '';
+  const it = S.sItems.find(x => x.id === $('st-issue-item').value);
+  $('st-issue-hint').textContent = it ? `رصيد المخزن: ${stNum(stBalance(it))} ${it.unit || ''}` : '';
 }
-$('st-issue-auth').addEventListener('change', refreshStIssueItems);
+function renderStCart() {
+  const box = $('st-cart'); if (!box) return;
+  box.innerHTML = ST_CART.length ? `<div class="border border-slate-200 rounded-xl overflow-hidden"><div class="px-3 py-1.5 bg-slate-100 font-bold">الأصناف المسحوبة (${ST_CART.length})</div>${ST_CART.map((l, i) => { const it = S.sItems.find(x => x.id === l.id) || {}; return `<div class="flex items-center gap-2 px-3 py-1.5 border-t border-slate-100"><span class="flex-1 font-bold">${esc(it.name || '؟')}</span><span class="font-bold text-rose-700">${stNum(l.qty)} <span class="text-slate-400 font-normal">${esc(it.unit || '')}</span></span><button type="button" onclick="stCartDel(${i})" class="px-2 text-rose-600 hover:bg-rose-50 rounded">✕</button></div>`; }).join('')}</div>` : '<p class="text-[11px] text-slate-400">اختار صنف (أو امسحه) واكتب الكمية ثم «إضافة للقائمة» — تقدر تضيف أكتر من صنف في إيصال واحد.</p>';
+}
+window.stCartDel = i => { ST_CART.splice(i, 1); renderStCart(); };
+function stCartAdd(id, qty) {
+  const it = S.sItems.find(x => x.id === id); if (!it) return toast('اختر الصنف', 'warning');
+  if (!(qty > 0)) return toast('الكمية غير صحيحة', 'warning');
+  const ex = ST_CART.find(l => l.id === id), tot = (ex ? ex.qty : 0) + qty;
+  if (tot > stBalance(it)) return toast(`الكمية أكبر من رصيد المخزن (${stNum(stBalance(it))})`, 'error');
+  if (ex) ex.qty = tot; else ST_CART.push({ id, qty }); renderStCart(); return true;
+}
+window.stCartAdd = stCartAdd; window.stCartRender = renderStIssueForm;
 $('st-issue-item').addEventListener('change', updateStHint);
+$('st-cart-add').addEventListener('click', () => { const id = $('st-issue-item').value, q = parseFloat($('st-issue-qty').value); if (stCartAdd(id, q)) { $('st-issue-qty').value = ''; $('st-issue-item').value = ''; updateStHint(); } });
+function stOpenPrint(html) {
+  const w = window.open('', '_blank', 'width=900,height=1100');
+  if (w && w.document) { w.document.open(); w.document.write(html); w.document.close(); let done = false; const go = () => { if (done) return; done = true; setTimeout(() => { try { w.focus(); w.print(); } catch (e) { toast('تعذر فتح الطباعة', 'error'); } }, 500); }; w.onload = go; setTimeout(go, 1500); return; }
+  const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden'; fr.srcdoc = html;
+  fr.onload = () => setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('تعذر فتح الطباعة', 'error'); } setTimeout(() => fr.remove(), 60000); }, 400); document.body.appendChild(fr);
+}
+function stIssuePrint(lines, m) {
+  const rows = lines.map((l, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(l.name)}</b></td><td class="c">${esc(l.unit || '—')}</td><td class="c"><b>${stNum(l.qty)}</b></td></tr>`).join('');
+  stOpenPrint(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>إيصال صرف ${esc(m.no)}</title><style>@page{size:A4 portrait;margin:14mm 16mm}*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:12.5pt;line-height:1.8;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8mm;border-bottom:.6mm solid #d71920;padding-bottom:3mm}.hd img{height:17mm;width:auto}.hd .tx{flex:1;text-align:center;font-weight:800;font-size:14pt;line-height:1.5}.hd .tx small{display:block;font-size:10pt;font-weight:600;color:#444}
+h1{text-align:center;font-size:16pt;margin:5mm 0 3mm;text-decoration:underline}.meta{display:flex;flex-wrap:wrap;border:.3mm solid #000;margin-bottom:4mm}.meta div{width:50%;padding:1.6mm 3mm;border-bottom:.2mm solid #999;font-size:11.5pt}.meta div b{display:inline-block;min-width:24mm}
+table{width:100%;border-collapse:collapse;font-size:11.5pt;line-height:1.5}th,td{border:.25mm solid #000;padding:1.8mm 2.4mm}th{background:#e9edf5;text-align:center}td.c{text-align:center}tr{break-inside:avoid}
+.sg{display:flex;justify-content:space-between;gap:20mm;margin-top:16mm}.sg div{flex:1;text-align:center;font-weight:800}.sg i{display:block;height:20mm;border-bottom:.3mm solid #000;margin:2mm 0 1mm}.sg span{font-weight:600;font-size:11pt}.ft{margin-top:10mm;font-size:9pt;color:#666;text-align:center}</style></head><body>
+<div class="hd"><img src="${OBAK}" alt=""><div class="tx">شركة أوباك للصناعات الغذائية<small>الشؤون الإدارية — مخزن الأدوات المكتبية</small></div><img src="${TOL}" alt=""></div>
+<h1>إيصال صرف أدوات مكتبية</h1>
+<div class="meta"><div><b>رقم الإيصال:</b> ${esc(m.no)}</div><div><b>التاريخ:</b> ${esc(m.date)}</div><div><b>الوقت:</b> ${esc(m.time)}</div><div><b>المستلم:</b> ${esc(m.recv || '................................')}</div></div>
+<table><thead><tr><th style="width:10mm">م</th><th>الصنف</th><th>الوحدة</th><th>الكمية المصروفة</th></tr></thead><tbody>${rows}</tbody></table>
+${m.note ? `<p><b>ملاحظات:</b> ${esc(m.note)}</p>` : ''}
+<div class="sg"><div>الصارف<i></i><span>${esc(m.by || '')}</span></div><div>المستلم<i></i><span>${esc(m.recv || '')}</span></div></div>
+<div class="ft">تم تسجيل هذا الإيصال إلكترونيًا</div></body></html>`);
+}
+window.stReprint = id => {
+  const x = S.sIss.find(r => r.id === id); if (!x) return;
+  const grp = x.batch ? S.sIss.filter(r => r.batch === x.batch) : [x], d = stTs(x);
+  stIssuePrint(grp.map(r => ({ name: r.itemName, unit: r.unit, qty: r.qty })), { no: x.no || (x.batch ? String(x.batch).slice(-6).toUpperCase() : x.id.slice(-6).toUpperCase()), date: stDate(d), time: stTime(d), recv: x.recvName || (x.authName && x.authName !== '—' ? x.authName : ''), note: x.note || '', by: x.createdByName || '' });
+};
 $('st-issue-form').addEventListener('submit', async e => {
   e.preventDefault();
-  const auth = S.sAuth.find(a => a.id === $('st-issue-auth').value), it = S.sItems.find(x => x.id === $('st-issue-item').value);
-  const qty = parseFloat($('st-issue-qty').value), file = $('st-issue-file').files[0];
-  if (!auth || !it) return toast('اختر الموظف والصنف', 'warning');
-  if (!(qty > 0)) return toast('الكمية غير صحيحة', 'warning');
-  if (!file) return toast('المرفق مطلوب لأي عملية صرف', 'warning');
-  if (file.size > MAX_DOC) return toast('المرفق أكبر من 5 ميجابايت', 'warning');
-  const rem = stRemaining(auth, it.id);
-  if (qty > rem) return toast(`الكمية أكبر من المسموح لهذا الموظف. المتبقي له: ${stNum(rem)} (${stPeriodLabel(auth.period)})`, 'error');
-  if (qty > stBalance(it)) return toast(`الكمية أكبر من رصيد المخزن (${stNum(stBalance(it))})`, 'error');
-  const btn = $('st-issue-btn'); btn.disabled = true; const label = btn.innerHTML; btn.textContent = 'جارٍ الرفع...';
+  { const id = $('st-issue-item').value, q = parseFloat($('st-issue-qty').value); if (id && q > 0) { if (!stCartAdd(id, q)) return; $('st-issue-qty').value = ''; } }
+  if (!ST_CART.length) return toast('أضف صنف واحد على الأقل', 'warning');
+  for (const l of ST_CART) { const it = S.sItems.find(x => x.id === l.id); if (!it || l.qty > stBalance(it)) return toast(`الكمية أكبر من رصيد «${it ? it.name : '؟'}»`, 'error'); }
+  const btn = $('st-issue-btn'); btn.disabled = true; const label = btn.innerHTML; btn.textContent = 'جارٍ التسجيل...';
+  const recv = $('st-issue-recv').value.trim(), note = $('st-issue-note').value.trim(), batch = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), no = batch.slice(-6).toUpperCase(), now = new Date();
+  const lines = ST_CART.map(l => { const it = S.sItems.find(x => x.id === l.id); return { it, qty: l.qty }; });
   try {
-    const { ref, meta } = await stUploadFile('stationeryIssues', file);
-    await setDoc(ref, { itemId: it.id, itemName: it.name, unit: it.unit || '', qty, authId: auth.id, authName: auth.name,
-      note: $('st-issue-note').value.trim(), ts: serverTimestamp(), createdBy: P.uid, createdByName: P.name, ...meta });
-    $('st-issue-qty').value = ''; $('st-issue-note').value = ''; $('st-issue-file').value = '';
+    const b = writeBatch(db);
+    lines.forEach(({ it, qty }) => b.set(doc(collection(db, 'stationeryIssues')), { itemId: it.id, itemName: it.name, unit: it.unit || '', qty, authId: '', authName: recv || '—', recvName: recv, batch, no, note, ts: serverTimestamp(), createdBy: P.uid, createdByName: P.name }));
+    await b.commit();
+    ST_CART = []; renderStCart(); $('st-issue-qty').value = ''; $('st-issue-note').value = ''; $('st-issue-recv').value = '';
     toast('تم تسجيل الصرف', 'success');
+    stIssuePrint(lines.map(({ it, qty }) => ({ name: it.name, unit: it.unit, qty })), { no, date: stDate(now), time: stTime(now), recv, note, by: P.name });
   } catch (err) { toast('فشل التسجيل: ' + errMsg(err), 'error'); }
   btn.disabled = false; btn.innerHTML = label;
 });
@@ -12022,7 +12049,7 @@ function renderStIssues() {
     <td class="p-2.5">${stDate(d)}</td><td class="p-2.5">${stTime(d)}</td><td class="p-2.5 font-bold">${esc(x.authName)}</td>
     <td class="p-2.5">${esc(x.itemName)}</td><td class="p-2.5 font-bold text-rose-700">${stNum(x.qty)} <span class="text-slate-400 font-normal">${esc(x.unit || '')}</span></td>
     <td class="p-2.5 text-slate-500">${esc(x.createdByName || '')}</td>
-    <td class="p-2.5 text-center whitespace-nowrap"><button onclick="openStFile('stationeryIssues','${x.id}')" class="px-2 py-1 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded font-bold text-[10px]"><i class="fa-solid fa-paperclip"></i> عرض</button>
+    <td class="p-2.5 text-center whitespace-nowrap"><button onclick="stReprint('${x.id}')" class="px-2 py-1 bg-amber-50 text-amber-800 hover:bg-amber-100 rounded font-bold text-[10px]"><i class="fa-solid fa-print"></i> إيصال</button>${x.chunks ? ` <button onclick="openStFile('stationeryIssues','${x.id}')" class="px-2 py-1 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded font-bold text-[10px]"><i class="fa-solid fa-paperclip"></i> مرفق</button>` : ''}
     ${admin ? `<button onclick="deleteStIssue('${x.id}')" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-[10px]"><i class="fa-solid fa-trash"></i></button>` : ''}</td></tr>`).join('')
     || `<tr><td colspan="7" class="p-6 text-center text-slate-400">لا توجد عمليات صرف</td></tr>`;
   $('st-iss-total').textContent = rows.length ? `عدد العمليات: ${rows.length}` : '';
