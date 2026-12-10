@@ -1144,6 +1144,13 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
               <div><label class="block font-bold mb-1">الرصيد الافتتاحي <span class="text-rose-500">*</span></label>
                 <input type="number" id="st-item-open" required min="0" step="any" value="0" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
             </div>
+            <div class="grid grid-cols-2 gap-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+              <div><label class="block font-bold mb-1">🔔 حد إعادة الطلب <span class="text-slate-400 font-normal">(0 = بدون تنبيه)</span></label>
+                <input type="number" id="st-item-min" min="0" step="any" value="0" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"></div>
+              <div><label class="block font-bold mb-1">كمية الشراء المعتادة <span class="text-slate-400 font-normal">(اختياري)</span></label>
+                <input type="number" id="st-item-rq" min="0" step="any" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"></div>
+              <p class="col-span-2 text-[11px] text-slate-500 -mt-1">لما رصيد الصنف يوصل للحد ده أو ينزل عنه، النظام ينبهك إنه محتاج شراء ويظهر في طلب الشراء.</p>
+            </div>
             <div class="flex gap-2">
               <button type="submit" class="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl">حفظ الصنف</button>
               <button type="button" onclick="resetStItemForm()" class="px-4 py-2.5 bg-slate-200 hover:bg-slate-300 rounded-xl font-bold">جديد</button>
@@ -1166,9 +1173,10 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
           </div>
         </div>
         <div class="overflow-x-auto custom-scrollbar">
+          <div id="st-low-bar" class="hidden"></div>
           <table class="w-full text-right text-xs">
             <thead><tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-              <th class="p-2.5">الصنف</th><th class="p-2.5">الوحدة</th><th class="p-2.5">افتتاحي</th><th class="p-2.5">وارد</th><th class="p-2.5">منصرف</th><th class="p-2.5">الرصيد</th><th class="p-2.5 text-center" data-admin>إجراءات</th>
+              <th class="p-2.5">الصنف</th><th class="p-2.5">الوحدة</th><th class="p-2.5">افتتاحي</th><th class="p-2.5">وارد</th><th class="p-2.5">منصرف</th><th class="p-2.5">الرصيد</th><th class="p-2.5">حد الطلب</th><th class="p-2.5">الحالة</th><th class="p-2.5 text-center" data-admin>إجراءات</th>
             </tr></thead>
             <tbody id="st-stock-body" class="divide-y divide-slate-100"></tbody>
           </table>
@@ -11756,23 +11764,56 @@ function renderStationery() {
 function renderStStock() {
   const q = stNorm($('st-stock-search').value);
   const admin = isAdmin();
-  const rows = stSortedItems().filter(it => !q || stNorm(it.name).includes(q));
+  const low = stSortedItems().filter(stLow), bar = $('st-low-bar');
+  if (!low.length) STLOW_ONLY = false;
+  bar.classList.toggle('hidden', !low.length);
+  bar.innerHTML = low.length ? `<div class="flex flex-wrap items-center gap-2 p-3 mb-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold text-xs"><span>⚠ ${low.length} صنف وصل لحد إعادة الطلب — محتاج شراء</span><span class="flex-1"></span>
+    <button type="button" onclick="stLowToggle()" class="px-3 py-1.5 bg-white border border-amber-300 rounded-lg">${STLOW_ONLY ? 'عرض كل الأصناف' : 'عرض المحتاج فقط'}</button>
+    <button type="button" onclick="stPR()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg"><i class="fa-solid fa-cart-shopping"></i> طلب شراء (طباعة)</button></div>` : '';
+  if (low.length && !window._stLowToast) { window._stLowToast = 1; toast(`⚠ ${low.length} صنف وصل لحد إعادة الطلب — محتاج شراء`, 'warning'); }
+  const rows = stSortedItems().filter(it => (!q || stNorm(it.name).includes(q)) && (!STLOW_ONLY || stLow(it)));
   $('st-stock-body').innerHTML = rows.map(it => {
-    const bal = stBalance(it);
-    return `<tr class="hover:bg-slate-50">
+    const bal = stBalance(it), mn = Number(it.minQty) || 0, lw = stLow(it);
+    return `<tr class="hover:bg-slate-50 ${lw ? 'bg-amber-50' : ''}">
       <td class="p-2.5 font-bold">${esc(it.name)}</td><td class="p-2.5 text-slate-500">${esc(it.unit || '-')}</td>
       <td class="p-2.5">${stNum(it.opening)}</td><td class="p-2.5 text-emerald-700">${stNum(stSum(S.sRecs, it.id))}</td><td class="p-2.5 text-rose-700">${stNum(stSum(S.sIss, it.id))}</td>
       <td class="p-2.5 font-bold ${bal <= 0 ? 'text-rose-600' : ''}">${stNum(bal)}</td>
+      <td class="p-2.5 text-slate-500">${mn > 0 ? stNum(mn) : '—'}</td>
+      <td class="p-2.5 whitespace-nowrap">${lw ? `<span class="px-2 py-0.5 rounded-full font-bold ${bal <= 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-200 text-amber-900'}">${bal <= 0 ? 'نفد — اشتري' : '⚠ اشتري'}</span>` : mn > 0 ? '<span class="text-emerald-600 font-bold">كافي ✓</span>' : '<span class="text-slate-300">—</span>'}</td>
       ${admin ? `<td class="p-2.5 text-center whitespace-nowrap">
         <button onclick="editStItem('${it.id}')" class="px-2 py-1 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded font-bold text-[10px]"><i class="fa-solid fa-pen"></i> تعديل</button>
         <button onclick="deleteStItem('${it.id}')" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-[10px]"><i class="fa-solid fa-trash"></i></button></td>` : ''}</tr>`;
-  }).join('') || `<tr><td colspan="7" class="p-6 text-center text-slate-400">لا توجد أصناف</td></tr>`;
+  }).join('') || `<tr><td colspan="9" class="p-6 text-center text-slate-400">لا توجد أصناف</td></tr>`;
 }
 $('st-stock-search').addEventListener('input', renderStStock);
-window.resetStItemForm = () => { $('st-item-form').reset(); $('st-item-id').value = ''; $('st-item-open').value = 0; $('st-item-form-title').textContent = 'إضافة صنف'; };
+let STLOW_ONLY = false;
+const stLow = it => { const m = Number(it.minQty) || 0; return m > 0 && stBalance(it) <= m; };
+const stSug = it => { const rq = Number(it.reorderQty) || 0; return rq > 0 ? rq : Math.max(Math.ceil((Number(it.minQty) || 0) * 2 - stBalance(it)), 1); };
+window.stLowToggle = () => { STLOW_ONLY = !STLOW_ONLY; renderStStock(); };
+window.stPR = () => {
+  const low = stSortedItems().filter(stLow); if (!low.length) return toast('مفيش أصناف وصلت لحد الطلب', 'warning');
+  let m = $('st-pr-modal'); if (m) m.remove(); m = document.createElement('div'); m.id = 'st-pr-modal'; m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:14px';
+  m.innerHTML = `<div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[88vh] flex flex-col text-xs" dir="rtl"><div class="p-4 border-b border-slate-200 font-bold text-sm">🛒 طلب شراء — الأصناف اللي وصلت لحد إعادة الطلب</div>
+    <div class="p-3 overflow-auto"><table class="w-full text-right"><thead><tr class="bg-slate-100 font-bold"><th class="p-2 w-8"><input type="checkbox" id="stpr-all" checked></th><th class="p-2">الصنف</th><th class="p-2">الرصيد</th><th class="p-2">حد الطلب</th><th class="p-2">الكمية المطلوبة</th></tr></thead><tbody>${low.map(it => `<tr class="border-b border-slate-100"><td class="p-2"><input type="checkbox" class="stpr-c" data-id="${it.id}" checked></td><td class="p-2 font-bold">${esc(it.name)} <span class="text-slate-400 font-normal">${esc(it.unit || '')}</span></td><td class="p-2 ${stBalance(it) <= 0 ? 'text-rose-600 font-bold' : ''}">${stNum(stBalance(it))}</td><td class="p-2">${stNum(it.minQty)}</td><td class="p-2"><input type="number" min="0" step="any" class="stpr-q w-24 px-2 py-1 border border-slate-300 rounded-lg" data-id="${it.id}" value="${stSug(it)}"></td></tr>`).join('')}</tbody></table>
+    <label class="block font-bold mt-3 mb-1">ملاحظات (اختياري)</label><textarea id="stpr-note" rows="2" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></textarea></div>
+    <div class="p-3 border-t border-slate-200 flex gap-2 justify-end"><button type="button" id="stpr-x" class="px-4 py-2 bg-slate-200 rounded-xl font-bold">إلغاء</button><button type="button" id="stpr-go" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold"><i class="fa-solid fa-print"></i> طباعة طلب الشراء</button></div></div>`;
+  document.body.appendChild(m); m.onclick = e => { if (e.target === m) m.remove(); }; $('stpr-x').onclick = () => m.remove();
+  $('stpr-all').onchange = e => m.querySelectorAll('.stpr-c').forEach(c => c.checked = e.target.checked);
+  $('stpr-go').onclick = () => {
+    const L = low.filter(it => { const c = m.querySelector(`.stpr-c[data-id="${it.id}"]`); return c && c.checked; }).map(it => ({ it, q: parseFloat(m.querySelector(`.stpr-q[data-id="${it.id}"]`).value) || 0 }));
+    if (!L.length) return toast('اختار صنف واحد على الأقل', 'warning');
+    const note = $('stpr-note').value.trim(), today = new Date().toLocaleDateString('en-GB');
+    const body = `<h1>طلب شراء أدوات مكتبية</h1><table style="margin-bottom:3mm"><tr><td class="hd">التاريخ</td><td>${today}</td><td class="hd">مقدم الطلب</td><td>${esc((P && (P.name || P.email)) || '')}</td></tr></table>
+      <table><thead><tr><th style="width:8mm">م</th><th>الصنف</th><th>الكود</th><th>الوحدة</th><th>الرصيد الحالي</th><th>حد الطلب</th><th>الكمية المطلوبة</th></tr></thead><tbody>${L.map((o, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(o.it.name)}</b></td><td class="c">${esc(o.it.code || '—')}</td><td class="c">${esc(o.it.unit || '—')}</td><td class="c">${stNum(stBalance(o.it))}</td><td class="c">${stNum(o.it.minQty)}</td><td class="c"><b>${stNum(o.q)}</b></td></tr>`).join('')}</tbody></table>
+      ${note ? `<p><b>ملاحظات:</b> ${esc(note)}</p>` : ''}<p style="font-size:9.5pt;color:#555">الأصناف أعلاه وصل رصيدها لحد إعادة الطلب المحدد في النظام.</p>
+      <table class="sg" style="margin-top:12mm"><tr><th>مقدم الطلب</th><th>مدير الإدارة</th><th>المشتريات</th><th>الاعتماد</th></tr><tr><td></td><td></td><td></td><td></td></tr></table>`;
+    m.remove(); kpPrintDoc('طلب شراء أدوات مكتبية', body, false);
+  };
+};
+window.resetStItemForm = () => { $('st-item-form').reset(); $('st-item-id').value = ''; $('st-item-open').value = 0; $('st-item-min').value = 0; $('st-item-rq').value = ''; $('st-item-form-title').textContent = 'إضافة صنف'; };
 window.editStItem = id => {
   const it = S.sItems.find(x => x.id === id); if (!it) return;
-  $('st-item-id').value = it.id; $('st-item-name').value = it.name; $('st-item-unit').value = it.unit || ''; $('st-item-open').value = it.opening; $('st-item-code').value = it.code || '';
+  $('st-item-id').value = it.id; $('st-item-name').value = it.name; $('st-item-unit').value = it.unit || ''; $('st-item-open').value = it.opening; $('st-item-code').value = it.code || ''; $('st-item-min').value = it.minQty || 0; $('st-item-rq').value = it.reorderQty || '';
   $('st-item-form-title').textContent = 'تعديل صنف'; window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 $('st-item-form').addEventListener('submit', async e => {
@@ -11789,7 +11830,7 @@ $('st-item-form').addEventListener('submit', async e => {
   }
   try {
     const ref = id ? doc(db, 'stationeryItems', id) : doc(collection(db, 'stationeryItems'));
-    await setDoc(ref, { name, code: ($('st-item-code').value || '').trim(), unit: $('st-item-unit').value.trim(), opening, createdAt: id ? (S.sItems.find(x => x.id === id) || {}).createdAt || Date.now() : Date.now() });
+    await setDoc(ref, { name, code: ($('st-item-code').value || '').trim(), unit: $('st-item-unit').value.trim(), opening, minQty: Math.max(0, parseFloat($('st-item-min').value) || 0), reorderQty: Math.max(0, parseFloat($('st-item-rq').value) || 0), createdAt: id ? (S.sItems.find(x => x.id === id) || {}).createdAt || Date.now() : Date.now() });
     toast(id ? 'تم تعديل الصنف' : 'تمت إضافة الصنف', 'success'); window.resetStItemForm();
   } catch (err) { toast(errMsg(err), 'error'); }
 });
