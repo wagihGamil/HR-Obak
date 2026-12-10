@@ -11835,8 +11835,7 @@ function stPRPrint(L, note) {
   const today = new Date().toLocaleDateString('en-GB'), grp = [...new Set(L.map(x => x.g))], what = grp.join(' و');
   let n = 0;
   const rows = grp.map(g => (grp.length > 1 ? `<tr class="gh"><td colspan="6">${g}</td></tr>` : '') + L.filter(x => x.g === g).map(x => `<tr><td class="c">${++n}</td><td><b>${esc(x.it.name)}</b></td><td class="c">${esc(x.it.code || '—')}</td><td class="c">${esc(x.it.unit || '—')}</td><td class="c">${stNum(x.bal)}</td><td class="c"><b>${stNum(x.q)}</b></td></tr>`).join('')).join('');
-  const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0;visibility:hidden';
-  fr.srcdoc = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طلب شراء</title><style>@page{size:A4 portrait;margin:14mm 16mm}*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:12.5pt;line-height:1.9;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طلب شراء</title><style>@page{size:A4 portrait;margin:14mm 16mm}*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:12.5pt;line-height:1.9;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:8mm;border-bottom:.6mm solid #d71920;padding-bottom:3mm}.hd img{height:17mm;width:auto}.hd .tx{flex:1;text-align:center;font-weight:800;font-size:14pt;line-height:1.5}.hd .tx small{display:block;font-size:10pt;font-weight:600;color:#444}
 .dt{text-align:left;margin:4mm 0 2mm;font-size:11pt}.to{font-weight:800;font-size:13pt;margin-top:2mm}.fr{font-weight:700;margin-bottom:3mm}h1{text-align:center;font-size:15pt;margin:4mm 0;text-decoration:underline}p{margin:2mm 0}
 table{width:100%;border-collapse:collapse;margin:4mm 0;font-size:11.5pt;line-height:1.5}th,td{border:.25mm solid #000;padding:1.6mm 2.2mm}th{background:#e9edf5;text-align:center}td.c{text-align:center}tr{break-inside:avoid}tr.gh td{background:#fdeaea;font-weight:800;color:#a31217}
@@ -11852,6 +11851,13 @@ ${note ? `<p><b>ملاحظات:</b> ${esc(note)}</p>` : ''}
 <div class="cl">وتفضلوا بقبول فائق الاحترام،،،</div>
 <div class="sg">مدير الشؤون الإدارية<div></div>التوقيع</div>
 </body></html>`;
+  const w = window.open('', '_blank', 'width=900,height=1100');
+  if (w && w.document) {
+    w.document.open(); w.document.write(html); w.document.close(); let done = false;
+    const go = () => { if (done) return; done = true; setTimeout(() => { try { w.focus(); w.print(); } catch (e) { toast('تعذر فتح الطباعة', 'error'); } }, 500); };
+    w.onload = go; setTimeout(go, 1500); return;
+  }
+  const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden'; fr.srcdoc = html;
   fr.onload = () => setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('تعذر فتح الطباعة', 'error'); } setTimeout(() => fr.remove(), 60000); }, 400); document.body.appendChild(fr);
 }
 window.resetStItemForm = () => { $('st-item-form').reset(); $('st-item-id').value = ''; $('st-item-open').value = 0; $('st-item-min').value = 0; $('st-item-rq').value = ''; $('st-item-form-title').textContent = 'إضافة صنف'; };
