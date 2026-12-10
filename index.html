@@ -1132,6 +1132,7 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
     <button id="st-tab-issue" onclick="switchStTab('issue')" class="cars-tab-btn px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-white/60 transition flex items-center gap-2"><i class="fa-solid fa-arrow-up-from-bracket"></i><span>المنصرف</span></button>
     <button id="st-tab-recv" onclick="switchStTab('recv')" data-admin class="cars-tab-btn px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-white/60 transition flex items-center gap-2"><i class="fa-solid fa-arrow-down-to-bracket"></i><span>الوارد</span></button>
     <button id="st-tab-auth" onclick="switchStTab('auth')" data-admin class="cars-tab-btn px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-white/60 transition flex items-center gap-2"><i class="fa-solid fa-user-check"></i><span>المخوّلون وسياسة الصرف</span></button>
+      <button id="st-tab-ana" onclick="switchStTab('ana')" data-admin class="cars-tab-btn px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-white/60 transition flex items-center gap-2"><i class="fa-solid fa-chart-line"></i><span>تحليل الاستهلاك</span></button>
   </nav>
 
   <!-- الأصناف والرصيد -->
@@ -1273,6 +1274,32 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
   </div>
 
   <!-- المخوّلون -->
+  <div id="st-pane-ana" class="hidden animate-fade-in">
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-4">
+      <h3 class="text-sm font-bold pb-3 mb-4 border-b border-slate-100 flex items-center gap-2"><i class="fa-solid fa-sliders text-brand-600"></i><span>مدخلات التحليل (محسوبة من سجل المنصرف الفعلي)</span></h3>
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+        <label class="block font-bold text-slate-600">فترة التحليل (يوم)<input id="an-days" type="number" min="7" value="90" class="mt-1 w-full p-2 border border-slate-300 rounded-lg font-normal"></label>
+        <label class="block font-bold text-slate-600">أيام العمل / أسبوع<input id="an-wdw" type="number" min="1" max="7" value="6" class="mt-1 w-full p-2 border border-slate-300 rounded-lg font-normal"></label>
+        <label class="block font-bold text-slate-600">أيام العمل / شهر<input id="an-wdm" type="number" min="1" max="31" value="26" class="mt-1 w-full p-2 border border-slate-300 rounded-lg font-normal"></label>
+        <label class="block font-bold text-slate-600">تغطية مطلوبة (شهر)<input id="an-cov" type="number" min="0.5" step="0.5" value="1" class="mt-1 w-full p-2 border border-slate-300 rounded-lg font-normal"></label>
+        <label class="block font-bold text-slate-600">نسبة نمو متوقعة %<input id="an-gr" type="number" step="5" value="0" class="mt-1 w-full p-2 border border-slate-300 rounded-lg font-normal"></label>
+      </div>
+    </div>
+    <div id="an-kpi" class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4"></div>
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="flex flex-wrap items-center gap-2 p-3 border-b border-slate-100">
+        <input id="an-q" placeholder="بحث بالصنف..." class="p-2 border border-slate-300 rounded-lg text-xs w-48">
+        <span class="flex-1"></span>
+        <button type="button" onclick="anXls()" class="px-3 py-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg font-bold text-xs"><i class="fa-solid fa-file-excel"></i> Excel</button>
+        <button type="button" onclick="anPrint()" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold text-xs"><i class="fa-solid fa-print"></i> طباعة</button>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-xs text-right"><thead class="bg-slate-50 text-slate-500"><tr>
+        <th class="p-2.5">الصنف</th><th class="p-2.5">الوحدة</th><th class="p-2.5">المنصرف بالفترة</th><th class="p-2.5">يوميًا</th><th class="p-2.5">أسبوعيًا</th><th class="p-2.5">شهريًا</th><th class="p-2.5">الرصيد</th><th class="p-2.5">يكفي (أيام عمل)</th><th class="p-2.5">الشراء المقترح</th><th class="p-2.5">الحالة</th></tr></thead>
+        <tbody id="an-body" class="divide-y divide-slate-100"></tbody></table></div>
+      <p id="an-note" class="p-3 text-[11px] text-slate-500 border-t border-slate-100"></p>
+    </div>
+  </div>
+
   <div id="st-pane-auth" class="hidden animate-fade-in">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div class="lg:col-span-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-fit">
@@ -11760,13 +11787,13 @@ const stRemaining = (auth, itemId) => Math.max(0, (Number((auth.limits || {})[it
 const stIssueOnly = () => !!P && P.role !== 'admin' && acts_('stationery').includes('issueonly');
 window.switchStTab = k => {
   if (stIssueOnly()) k = 'issue';
-  if (!isAdmin() && (k === 'recv' || k === 'auth')) k = 'stock';
+  if (!isAdmin() && (k === 'recv' || k === 'auth' || k === 'ana')) k = 'stock';
   stTab = k;
-  ['stock', 'issue', 'recv', 'auth'].forEach(t => { $('st-pane-' + t).classList.toggle('hidden', t !== k); $('st-tab-' + t).classList.toggle('active', t === k); });
+  ['stock', 'issue', 'recv', 'auth', 'ana'].forEach(t => { $('st-pane-' + t).classList.toggle('hidden', t !== k); $('st-tab-' + t).classList.toggle('active', t === k); });
   renderStationery();
 };
 function setupStationeryUI() {
-  { const io = stIssueOnly(); ['stock','recv','auth'].forEach(t => { const b = $('st-tab-' + t); if (b && (io || t === 'stock')) b.classList.toggle('hidden', io); }); }
+  { const io = stIssueOnly(); ['stock','recv','auth','ana'].forEach(t => { const b = $('st-tab-' + t); if (b && (io || t === 'stock')) b.classList.toggle('hidden', io); }); }
   document.querySelectorAll('#module-stationery [data-admin]').forEach(el => el.classList.toggle('hidden', !isAdmin()));
   if (!isAdmin()) $('st-stock-card').classList.replace('lg:col-span-8', 'lg:col-span-12');
   else $('st-stock-card').classList.replace('lg:col-span-12', 'lg:col-span-8');
@@ -11778,7 +11805,63 @@ function renderStationery() {
   if (stTab === 'issue') { renderStIssueForm(); renderStIssues(); }
   if (stTab === 'recv') renderStRecv();
   if (stTab === 'auth') renderStAuth();
+  if (stTab === 'ana') renderStAna();
 }
+
+
+/* --- تحليل الاستهلاك (من سجل المنصرف الفعلي) --- */
+function stAnaCalc() {
+  const g = (id, d) => { const v = parseFloat($(id).value); return isFinite(v) ? v : d; };
+  const days = Math.max(7, g('an-days', 90)), wdw = Math.min(7, Math.max(1, g('an-wdw', 6))), wdm = Math.min(31, Math.max(1, g('an-wdm', 26)));
+  const cov = Math.max(0.5, g('an-cov', 1)), gr = g('an-gr', 0);
+  const now = Date.now(), from = now - days * 864e5;
+  const iss = S.sIss.filter(x => stTs(x).getTime() >= from);
+  let eff = days;
+  if (iss.length) { const first = Math.min(...iss.map(x => stTs(x).getTime())); eff = Math.max(7, Math.min(days, Math.ceil((now - first) / 864e5) + 1)); }
+  const wd = Math.max(1, eff * wdm / 30);
+  const rows = stSortedItems().map(it => {
+    const used = iss.filter(x => x.itemId === it.id).reduce((s, x) => s + (Number(x.qty) || 0), 0);
+    const daily = used / wd * (1 + gr / 100), weekly = daily * wdw, monthly = daily * wdm, bal = stBalance(it);
+    const cover = daily > 0 ? bal / daily : null;
+    const sug = daily > 0 ? Math.max(0, Math.ceil(monthly * cov - bal)) : 0;
+    const st = used === 0 ? 'rest' : bal <= 0 ? 'out' : cover < 7 ? 'crit' : cover < wdm ? 'warn' : 'ok';
+    return { it, used, daily, weekly, monthly, bal, cover, sug, st };
+  });
+  return { rows, days, eff, wdw, wdm, cov, gr, ops: new Set(iss.map(x => x.batch || x.id)).size, lines: iss.length };
+}
+const AN_ST = { rest: ['بدون حركة', 'bg-slate-100 text-slate-600'], out: ['نفد', 'bg-rose-100 text-rose-700'], crit: ['حرج (< 7 أيام)', 'bg-rose-100 text-rose-700'], warn: ['يكفي أقل من شهر', 'bg-amber-100 text-amber-800'], ok: ['كافي', 'bg-emerald-100 text-emerald-700'] };
+const anF = n => n === null ? '—' : Number(n).toLocaleString('en-US', { maximumFractionDigits: 1 });
+function renderStAna() {
+  if (!$('an-body')) return;
+  const c = stAnaCalc(), q = stNorm($('an-q').value);
+  const act = c.rows.filter(r => r.used > 0), top = [...act].sort((a, b) => b.used - a.used)[0];
+  const kp = (l, v, cl) => `<div class="bg-white p-3 rounded-xl border border-slate-200 text-center"><div class="text-[11px] text-slate-500 font-bold">${l}</div><div class="text-xl font-extrabold ${cl || 'text-slate-800'} mt-1">${v}</div></div>`;
+  $('an-kpi').innerHTML = kp('عمليات الصرف', stNum(c.ops)) + kp('أصناف متحركة', `${act.length} / ${c.rows.length}`) + kp('أصناف حرجة / نفدت', c.rows.filter(r => r.st === 'crit' || r.st === 'out').length, 'text-rose-600') + kp('أصناف بلا حركة', c.rows.filter(r => r.st === 'rest').length, 'text-slate-500') + kp('الأكثر استهلاكًا', top ? esc(top.it.name) : '—', 'text-brand-700 !text-sm');
+  const rows = c.rows.filter(r => !q || stNorm(r.it.name).includes(q));
+  $('an-body').innerHTML = rows.map(r => `<tr class="hover:bg-slate-50"><td class="p-2.5 font-bold">${esc(r.it.name)}</td><td class="p-2.5 text-slate-500">${esc(r.it.unit || '-')}</td>
+    <td class="p-2.5">${stNum(r.used)}</td><td class="p-2.5">${anF(r.daily)}</td><td class="p-2.5">${anF(r.weekly)}</td><td class="p-2.5 font-bold">${anF(r.monthly)}</td>
+    <td class="p-2.5 font-bold ${r.bal <= 0 ? 'text-rose-600' : ''}">${stNum(r.bal)}</td><td class="p-2.5">${anF(r.cover)}</td>
+    <td class="p-2.5 font-bold text-brand-700">${r.sug > 0 ? stNum(r.sug) : '—'}</td><td class="p-2.5"><span class="px-2 py-0.5 rounded-full font-bold whitespace-nowrap ${AN_ST[r.st][1]}">${AN_ST[r.st][0]}</span></td></tr>`).join('') || '<tr><td colspan="10" class="p-6 text-center text-slate-400">لا توجد أصناف</td></tr>';
+  $('an-note').textContent = `الحساب على آخر ${c.eff} يوم فعلي من سجل الصرف (${c.lines} بند)، بافتراض ${c.wdw} أيام/أسبوع و${c.wdm} يوم/شهر${c.gr ? ` ونمو ${c.gr}%` : ''}. الشراء المقترح = (الاستهلاك الشهري × ${c.cov} شهر) − الرصيد الحالي.`;
+}
+['an-days', 'an-wdw', 'an-wdm', 'an-cov', 'an-gr', 'an-q'].forEach(i => $(i).addEventListener('input', renderStAna));
+window.anXls = () => {
+  const c = stAnaCalc();
+  const data = [['الصنف', 'الوحدة', 'المنصرف بالفترة', 'يوميًا', 'أسبوعيًا', 'شهريًا', 'الرصيد', 'يكفي (أيام عمل)', 'الشراء المقترح', 'الحالة']]
+    .concat(c.rows.map(r => [r.it.name, r.it.unit || '', r.used, +r.daily.toFixed(2), +r.weekly.toFixed(2), +r.monthly.toFixed(2), r.bal, r.cover === null ? '' : +r.cover.toFixed(1), r.sug, AN_ST[r.st][0]]));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), 'تحليل الاستهلاك');
+  XLSX.writeFile(wb, `تحليل_استهلاك_الأدوات_المكتبية_${stDay(new Date())}.xlsx`);
+};
+window.anPrint = () => {
+  const c = stAnaCalc();
+  const tr = c.rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(r.it.name)}</b></td><td class="c">${esc(r.it.unit || '—')}</td><td class="c">${stNum(r.used)}</td><td class="c">${anF(r.daily)}</td><td class="c">${anF(r.weekly)}</td><td class="c"><b>${anF(r.monthly)}</b></td><td class="c">${stNum(r.bal)}</td><td class="c">${anF(r.cover)}</td><td class="c"><b>${r.sug > 0 ? stNum(r.sug) : '—'}</b></td><td class="c">${AN_ST[r.st][0]}</td></tr>`).join('');
+  stOpenPrint(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تحليل استهلاك الأدوات المكتبية</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#000;margin:0}
+.hd{display:flex;align-items:center;justify-content:space-between;border-bottom:.6mm solid #d71920;padding-bottom:2mm}.hd img{height:14mm}.hd .tx{flex:1;text-align:center;font-weight:800;font-size:13pt}
+h1{text-align:center;font-size:14pt;margin:3mm 0 1mm}p{text-align:center;font-size:9pt;margin:0 0 3mm;color:#444}table{width:100%;border-collapse:collapse;font-size:9.5pt}th,td{border:.25mm solid #000;padding:1.2mm 1.6mm}th{background:#e9edf5}td.c{text-align:center}tr{break-inside:avoid}thead{display:table-header-group}</style></head><body>
+<div class="hd"><img src="${OBAK}" alt=""><div class="tx">شركة أوباك للصناعات الغذائية</div><img src="${TOL}" alt=""></div>
+<h1>تحليل استهلاك الأدوات المكتبية</h1><p>${esc($('an-note').textContent)} — بتاريخ ${stDate(new Date())}</p>
+<table><thead><tr><th>#</th><th>الصنف</th><th>الوحدة</th><th>المنصرف بالفترة</th><th>يوميًا</th><th>أسبوعيًا</th><th>شهريًا</th><th>الرصيد</th><th>يكفي (أيام)</th><th>الشراء المقترح</th><th>الحالة</th></tr></thead><tbody>${tr}</tbody></table></body></html>`);
+};
 
 /* --- الأصناف والرصيد --- */
 function renderStStock() {
