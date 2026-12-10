@@ -1275,38 +1275,7 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
 
   <!-- المخوّلون -->
   <div id="st-pane-ana" class="hidden animate-fade-in">
-    <p class="text-xs text-slate-500 mb-3">محسوب وفق السياسة على افتراض أن كل موظف يستهلك الحد الأقصى يوميًا. عدّل أي رقم وستتحدث النتائج فورًا.</p>
-    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-4">
-      <h3 class="text-sm font-bold pb-3 mb-4 border-b border-slate-100 flex items-center gap-2"><i class="fa-solid fa-sliders text-brand-600"></i><span>المدخلات</span></h3>
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-        <label class="block font-bold text-slate-600">عدد المديرين<input id="an-mgr" type="number" min="0" value="11" class="mt-1 w-full p-2 border border-slate-300 rounded-lg font-normal"></label>
-        <label class="block font-bold text-slate-600">عدد الإداريين<input id="an-adm" type="number" min="0" value="14" class="mt-1 w-full p-2 border border-slate-300 rounded-lg font-normal"></label>
-        <label class="block font-bold text-slate-600">أيام العمل/أسبوع<input id="an-wd" type="number" min="1" max="7" value="6" class="mt-1 w-full p-2 border border-slate-300 rounded-lg font-normal"></label>
-        <label class="block font-bold text-slate-600">أيام العمل/شهر<input id="an-md" type="number" min="1" max="31" value="26" class="mt-1 w-full p-2 border border-slate-300 rounded-lg font-normal"></label>
-      </div>
-      <p class="text-[11px] text-slate-500 mt-3">حد الصرف لكل فرد في اليوم يتحدد لكل صنف من عمود "حد/فرد/يوم" في الجدول أدناه (يتحفظ مع الصنف).</p>
-    </div>
-    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-4"><h3 class="text-sm font-bold mb-3">ملخص يومي</h3><div id="an-kpi" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div></div>
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-4">
-      <div class="flex flex-wrap items-center gap-2 p-3 border-b border-slate-100">
-        <h3 class="text-sm font-bold">الاستهلاك والاحتياج</h3>
-        <input id="an-q" placeholder="بحث بالصنف..." class="p-2 border border-slate-300 rounded-lg text-xs w-44">
-        <span class="flex-1"></span>
-        <button type="button" onclick="anXls()" class="px-3 py-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg font-bold text-xs"><i class="fa-solid fa-file-excel"></i> Excel</button>
-        <button type="button" onclick="anPrint()" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold text-xs"><i class="fa-solid fa-print"></i> طباعة</button>
-      </div>
-      <div class="overflow-x-auto"><table class="w-full text-xs text-center"><thead class="bg-slate-50 text-slate-500"><tr>
-        <th class="p-2.5 text-right">الصنف</th><th class="p-2.5">الوحدة</th><th class="p-2.5">حد/فرد/يوم</th><th class="p-2.5">يوميًا</th><th class="p-2.5">أسبوعيًا</th><th class="p-2.5">شهريًا</th><th class="p-2.5">الرصيد الحالي</th><th class="p-2.5">المطلوب شراؤه للشهر</th></tr></thead>
-        <tbody id="an-body" class="divide-y divide-slate-100"></tbody></table></div>
-    </div>
-    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><h3 class="text-sm font-bold mb-2">افتراضات وملاحظات</h3>
-      <ul class="list-disc pr-5 text-xs text-slate-500 space-y-1">
-        <li>الاستهلاك اليومي = (عدد المديرين + عدد الإداريين) × حد الصنف للفرد في اليوم.</li>
-        <li>الأسبوعي = اليومي × أيام العمل في الأسبوع، والشهري = اليومي × أيام العمل في الشهر.</li>
-        <li>الأصناف اللي حدّها صفر (أو فاضي) مش بتدخل في الحساب.</li>
-        <li>المطلوب شراؤه = الاحتياج الشهري − الرصيد الحالي، بالتقريب لأعلى لضمان عدم النقص.</li>
-        <li>لا يشمل الحساب استهلاك الضيوف أو الأقسام الأخرى غير المحددة العدد.</li>
-      </ul></div>
+    <iframe id="an-frame" title="تحليل الاستهلاك" style="width:100%;height:1200px;border:0;border-radius:16px;background:#fff"></iframe>
   </div>
 
   <div id="st-pane-auth" class="hidden animate-fade-in">
@@ -11818,63 +11787,14 @@ function renderStationery() {
 }
 
 
-/* --- تحليل الاستهلاك (حاسبة سياسة الصرف) --- */
-const AN_IN = ['an-mgr', 'an-adm', 'an-wd', 'an-md'];
-const anV = id => parseFloat($(id).value) || 0;
-const anF = (n, d = 1) => Number(n).toLocaleString('en-US', { maximumFractionDigits: d });
-function stAnaCalc() {
-  const people = anV('an-mgr') + anV('an-adm'), wd = anV('an-wd'), md = anV('an-md');
-  const rows = stSortedItems().map(it => {
-    const lim = Number(it.perPerson) || 0, daily = people * lim, weekly = daily * wd, monthly = daily * md, bal = stBalance(it);
-    return { it, lim, daily, weekly, monthly, bal, buy: lim > 0 ? Math.max(0, Math.ceil(monthly - bal)) : 0 };
-  });
-  return { rows, people, wd, md };
-}
-function anRowVals(r) { return [anF(r.daily, 2), anF(r.weekly, 1), anF(Math.ceil(r.monthly - 1e-9), 0), r.buy > 0 ? stNum(r.buy) : (r.lim > 0 ? '✓' : '—')]; }
-function anKpis(c) {
-  const act = c.rows.filter(r => r.lim > 0), short = act.filter(r => r.buy > 0);
-  const kp = (l, v, cl) => `<div class="p-3 rounded-xl bg-amber-50 border border-amber-100"><div class="text-xl font-extrabold ${cl || 'text-amber-800'}">${v}</div><div class="text-[11px] text-slate-500 font-bold mt-0.5">${l}</div></div>`;
-  $('an-kpi').innerHTML = kp('فرد (مديرين + إداريين)', anF(c.people, 0)) + kp('صنف محسوب بحد صرف', `${act.length} / ${c.rows.length}`) + kp('صنف رصيده لا يكفي الشهر', short.length, short.length ? 'text-rose-600' : 'text-emerald-600') + kp('بنود شراء مطلوبة', anF(short.reduce((s, r) => s + r.buy, 0), 0));
-}
+/* --- تحليل الاستهلاك: نسخة طبق الأصل من حاسبة تحليل استهلاك البوفيه المرفقة --- */
+const AN_HTML = "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<title>تحليل استهلاك البوفيه<\/title>\n<meta name=\"claude:search\" content=\"حاسبة استهلاك البوفيه حسب سياسة المشروبات: تحسب الاستهلاك اليومي والأسبوعي والشهري للمشروبات والقهوة والسكر واللبن والعلب للمديرين والإداريين. المدخلات قابلة للتعديل وتظهر النتائج فورًا.\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<style>\n:root{--bg:#f6f4ef;--card:#fff;--ink:#1f2933;--mute:#6b7280;--line:#e3ded3;--acc:#8a4b1f;--accbg:#f3e6da;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}\n@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]){--bg:#1b1713;--card:#26211b;--ink:#efe9df;--mute:#a89f90;--line:#3a332a;--acc:#e0a070;--accbg:#3a2c20}}\n:root[data-theme=\"dark\"]{--bg:#1b1713;--card:#26211b;--ink:#efe9df;--mute:#a89f90;--line:#3a332a;--acc:#e0a070;--accbg:#3a2c20}\nhtml{scroll-padding-top:env(safe-area-inset-top,0px)}\nbody{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,\"Segoe UI\",Arial,sans-serif;line-height:1.6}\nmain{max-width:920px;margin:0 auto;padding:20px 14px 40px}\nh1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.1rem;margin:0 0 10px}\n.sub{color:var(--mute);margin:0 0 18px}\n.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}\n.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}\nlabel{display:block;font-size:.85rem;color:var(--mute)}\ninput{width:100%;box-sizing:border-box;margin-top:3px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:1rem}\n.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}\n.kpi{background:var(--accbg);border-radius:10px;padding:12px}\n.kpi b{display:block;font-size:1.5rem;color:var(--acc)}.kpi span{font-size:.85rem;color:var(--mute)}\n.scroll{overflow-x:auto}\ntable{width:100%;border-collapse:collapse;min-width:560px}\nth,td{padding:9px 8px;text-align:center;border-bottom:1px solid var(--line)}\nth{background:var(--accbg);font-size:.9rem}td:first-child,th:first-child{text-align:right}\nul{margin:6px 0 0;padding-inline-start:20px;color:var(--mute);font-size:.9rem}\n<\/style>\n<\/head>\n<body>\n<main>\n<h1>تحليل استهلاك البوفيه<\/h1>\n<p class=\"sub\">محسوب وفق السياسة على افتراض أن كل موظف يستهلك الحد الأقصى يوميًا. عدّل أي رقم وستتحدث النتائج فورًا.<\/p>\n\n<section class=\"card\">\n<h2>المدخلات<\/h2>\n<div class=\"grid\">\n<label>عدد المديرين<input id=\"mgr\" type=\"number\" value=\"11\" min=\"0\"><\/label>\n<label>عدد الإداريين<input id=\"adm\" type=\"number\" value=\"14\" min=\"0\"><\/label>\n<label>مشروبات/فرد/يوم<input id=\"dr\" type=\"number\" value=\"3\" min=\"0\"><\/label>\n<label>حد القهوة/فرد/يوم<input id=\"cf\" type=\"number\" value=\"1\" min=\"0\"><\/label>\n<label>أيام العمل/أسبوع<input id=\"wd\" type=\"number\" value=\"6\" min=\"1\" max=\"7\"><\/label>\n<label>أيام العمل/شهر<input id=\"md\" type=\"number\" value=\"26\" min=\"1\" max=\"31\"><\/label>\n<label>جرام البن للفنجان<input id=\"g\" type=\"number\" value=\"7\" min=\"1\"><\/label>\n<label>فتل في العلبة<input id=\"bag\" type=\"number\" value=\"24\" min=\"1\"><\/label>\n<label>كجم السكر يكفي كم يوم<input id=\"sk\" type=\"number\" value=\"1\" step=\"0.5\"><input id=\"sd\" type=\"number\" value=\"2\" min=\"1\"><\/label>\n<label>اللبن (كجم) / يكفي كم يوم<input id=\"mk\" type=\"number\" value=\"0.5\" step=\"0.25\"><input id=\"md2\" type=\"number\" value=\"5.5\" step=\"0.5\"><\/label>\n<\/div>\n<\/section>\n\n<section class=\"card\">\n<h2>ملخص يومي<\/h2>\n<div class=\"kpis\" id=\"kpis\"><\/div>\n<\/section>\n\n<section class=\"card\">\n<h2>الاستهلاك والاحتياج<\/h2>\n<div class=\"scroll\"><table>\n<thead><tr><th>الصنف<\/th><th>يوميًا<\/th><th>أسبوعيًا<\/th><th>شهريًا<\/th><th>الوحدة<\/th><\/tr><\/thead>\n<tbody id=\"rows\"><\/tbody><\/table><\/div>\n<\/section>\n\n<section class=\"card\">\n<h2>افتراضات وملاحظات<\/h2>\n<ul>\n<li>القهوة: فنجان واحد لكل فرد يوميًا كحد أقصى، والباقي (فتل الشاي/المشروبات الأخرى) يُحسب من العلب بواقع فتلة لكل مشروب.<\/li>\n<li>السكر: محسوب على أن الكيلو يكفي المدة المدخلة لإجمالي المشروبات الحالية (75 مشروبًا/يوم)، ويتناسب طرديًا إذا غيّرت الأعداد.<\/li>\n<li>اللبن: للأستاذ براء (نائب/معاون المدير العام) فقط، ولا يتأثر بعدد المديرين والإداريين.<\/li>\n<li>لا يشمل الحساب المياه المعدنية ولا استهلاك معاون المدير العام وضيوفه (بلا حد أقصى وغير محددة العدد).<\/li>\n<li>أرقام الشراء بالتقريب لأعلى لضمان عدم النقص.<\/li>\n<\/ul>\n<\/section>\n<\/main>\n<script>\n(function(){\nvar $=function(i){return parseFloat(document.getElementById(i).value)||0};\nvar f=function(n,d){return n.toLocaleString('ar-EG',{maximumFractionDigits:d,minimumFractionDigits:0})};\nvar BASE=75;\nfunction calc(){\nvar people=$('mgr')+$('adm'),drinks=people*$('dr'),coffee=Math.min($('cf'),$('dr'))*people,other=drinks-coffee;\nvar gramsDay=coffee*$('g'),packs=gramsDay/250,boxes=other/$('bag');\nvar sugar=($('sk')/$('sd'))*(drinks/BASE),milk=$('mk')/$('md2');\nvar wd=$('wd'),md=$('md');\nvar items=[\n['إجمالي المشروبات',drinks,'مشروب',0],\n['فناجين القهوة',coffee,'فنجان',0],\n['مشروبات أخرى (فتل)',other,'فتلة',0],\n['البن',gramsDay/1000,'كجم',2],\n['البن (عبوات ربع كيلو)',packs,'عبوة',1],\n['علب المشروبات',boxes,'علبة',1],\n['السكر',sugar,'كجم',2],\n['اللبن (نائب المدير العام)',milk,'كجم',2]];\ndocument.getElementById('rows').innerHTML=items.map(function(r){\nreturn '<tr><td>'+r[0]+'<\/td><td>'+f(r[1],r[3])+'<\/td><td>'+f(r[1]*wd,r[3])+'<\/td><td>'+f(r[1]*md,r[3])+'<\/td><td>'+r[2]+'<\/td><\/tr>'}).join('');\nvar k=[[drinks,'مشروب يوميًا'],[coffee,'فنجان قهوة'],[f(gramsDay/1000,2),'كجم بن'],[f(boxes,1),'علبة مشروبات'],[f(sugar,2),'كجم سكر']];\ndocument.getElementById('kpis').innerHTML=k.map(function(x){return '<div class=\"kpi\"><b>'+(typeof x[0]==='number'?f(x[0],0):x[0])+'<\/b><span>'+x[1]+'<\/span><\/div>'}).join('');\n}\ndocument.querySelectorAll('input').forEach(function(i){i.addEventListener('input',calc)});\ncalc();\n})();\n<\/script>\n<\/body>\n<\/html>\n";
 function renderStAna() {
-  if (!$('an-body')) return;
-  try { const sv = JSON.parse(localStorage.getItem('st_ana') || 'null'); if (sv && !window._anLoaded) { AN_IN.forEach(k => { if (sv[k] != null) $(k).value = sv[k]; }); } } catch (e) {}
-  window._anLoaded = 1;
-  const c = stAnaCalc(), q = stNorm($('an-q').value), ed = isAdmin();
-  anKpis(c);
-  $('an-body').innerHTML = c.rows.filter(r => !q || stNorm(r.it.name).includes(q)).map(r => { const v = anRowVals(r); return `<tr data-id="${r.it.id}" class="hover:bg-slate-50"><td class="p-2 text-right font-bold">${esc(r.it.name)}</td><td class="p-2 text-slate-500">${esc(r.it.unit || '-')}</td>
-    <td class="p-2"><input type="number" min="0" step="any" value="${r.lim || ''}" placeholder="0" ${ed ? '' : 'disabled'} onchange="anSetLim('${r.it.id}',this.value)" oninput="anLive(this)" class="w-20 p-1.5 border border-slate-300 rounded-lg text-center"></td>
-    <td class="p-2 an-d">${v[0]}</td><td class="p-2 an-w">${v[1]}</td><td class="p-2 an-m font-bold">${v[2]}</td><td class="p-2 font-bold ${r.bal <= 0 ? 'text-rose-600' : ''}">${stNum(r.bal)}</td><td class="p-2 an-b font-bold ${r.buy > 0 ? 'text-brand-700' : 'text-slate-400'}">${v[3]}</td></tr>`; }).join('') || '<tr><td colspan="8" class="p-6 text-center text-slate-400">لا توجد أصناف</td></tr>';
+  const fr = $('an-frame'); if (!fr || fr.dataset.ready) return;
+  fr.dataset.ready = 1;
+  fr.onload = () => { try { const d = fr.contentDocument; fr.style.height = Math.max(600, d.documentElement.scrollHeight + 10) + 'px'; d.addEventListener('input', () => setTimeout(() => { fr.style.height = Math.max(600, d.documentElement.scrollHeight + 10) + 'px'; }, 0)); } catch (e) {} };
+  fr.srcdoc = AN_HTML;
 }
-window.anLive = el => {                       // إعادة حساب الصف فورًا بدون فقد التركيز
-  const tr = el.closest('tr'), it = S.sItems.find(x => x.id === tr.dataset.id); if (!it) return;
-  const c = stAnaCalc(), r = c.rows.find(x => x.it.id === it.id), lim = Math.max(0, parseFloat(el.value) || 0);
-  r.lim = lim; r.daily = c.people * lim; r.weekly = r.daily * c.wd; r.monthly = r.daily * c.md; r.buy = lim > 0 ? Math.max(0, Math.ceil(r.monthly - r.bal)) : 0;
-  const v = anRowVals(r); tr.querySelector('.an-d').textContent = v[0]; tr.querySelector('.an-w').textContent = v[1]; tr.querySelector('.an-m').textContent = v[2]; tr.querySelector('.an-b').textContent = v[3];
-  it._lim = lim; anKpis({ ...c, rows: c.rows.map(x => x.it.id === it.id ? r : x) });
-};
-window.anSetLim = async (id, val) => {
-  const v = Math.max(0, parseFloat(val) || 0);
-  try { await updateDoc(doc(db, 'stationeryItems', id), { perPerson: v }); } catch (err) { toast(errMsg(err), 'error'); }
-};
-AN_IN.concat('an-q').forEach(i => $(i).addEventListener('input', () => { try { localStorage.setItem('st_ana', JSON.stringify(Object.fromEntries(AN_IN.map(k => [k, $(k).value])))); } catch (e) {} renderStAna(); }));
-const anHdr = ['الصنف', 'الوحدة', 'حد/فرد/يوم', 'يوميًا', 'أسبوعيًا', 'شهريًا', 'الرصيد الحالي', 'المطلوب شراؤه للشهر'];
-const anLine = r => { const v = anRowVals(r); return [r.it.name, r.it.unit || '', r.lim || 0, v[0], v[1], v[2], r.bal, r.buy]; };
-window.anXls = () => {
-  const c = stAnaCalc(); const data = [['المديرين', anV('an-mgr'), 'الإداريين', anV('an-adm'), 'أيام/أسبوع', c.wd, 'أيام/شهر', c.md], anHdr].concat(c.rows.filter(r => r.lim > 0).map(anLine));
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), 'تحليل الاستهلاك');
-  XLSX.writeFile(wb, `تحليل_استهلاك_الأدوات_المكتبية_${stDay(new Date())}.xlsx`);
-};
-window.anPrint = () => {
-  const c = stAnaCalc();
-  const tr = c.rows.filter(r => r.lim > 0).map((r, i) => `<tr><td class="c">${i + 1}</td>${anLine(r).map((x, k) => `<td class="${k ? 'c' : ''}">${k === 0 ? '<b>' + esc(x) + '</b>' : esc(String(x))}</td>`).join('')}</tr>`).join('');
-  stOpenPrint(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تحليل استهلاك الأدوات المكتبية</title><style>@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#000;margin:0}
-.hd{display:flex;align-items:center;justify-content:space-between;border-bottom:.6mm solid #d71920;padding-bottom:2mm}.hd img{height:15mm}.hd .tx{flex:1;text-align:center;font-weight:800;font-size:13pt}
-h1{text-align:center;font-size:14pt;margin:3mm 0 1mm}p{text-align:center;font-size:9.5pt;margin:0 0 3mm;color:#333}table{width:100%;border-collapse:collapse;font-size:10pt}th,td{border:.25mm solid #000;padding:1.3mm 1.6mm}th{background:#e9edf5}td.c{text-align:center}tr{break-inside:avoid}thead{display:table-header-group}</style></head><body>
-<div class="hd"><img src="${OBAK}" alt=""><div class="tx">شركة أوباك للصناعات الغذائية</div><img src="${TOL}" alt=""></div>
-<h1>تحليل استهلاك الأدوات المكتبية</h1><p>مديرين: ${anV('an-mgr')} — إداريين: ${anV('an-adm')} — أيام العمل: ${c.wd}/أسبوع و${c.md}/شهر — بتاريخ ${stDate(new Date())}</p>
-<table><thead><tr><th>#</th>${anHdr.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${tr}</tbody></table></body></html>`);
-};
 
 /* --- الأصناف والرصيد --- */
 function renderStStock() {
