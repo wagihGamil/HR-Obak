@@ -843,6 +843,31 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
   </div>
 
   <!-- التصدير والتضمين -->
+  <!-- مكاتب سماسرة الشقق -->
+  <div id="tab-brokers" class="tab-content hidden animate-fade-in">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-fit">
+        <h3 id="brk-title" class="text-sm font-bold pb-3 mb-4 border-b border-slate-100 flex items-center gap-2"><i class="fa-solid fa-address-book text-brand-600"></i><span>إضافة مكتب سمسرة</span></h3>
+        <form id="brk-form" class="space-y-3 text-xs">
+          <input type="hidden" id="brk-id">
+          <div><label class="block font-bold mb-1">اسم المكتب / السمسار <span class="text-rose-500">*</span></label><input type="text" id="brk-name" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
+          <div><label class="block font-bold mb-1">رقم التليفون <span class="text-rose-500">*</span></label><input type="text" id="brk-phone" required dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
+          <div><label class="block font-bold mb-1">رقم تاني (اختياري)</label><input type="text" id="brk-phone2" dir="ltr" inputmode="tel" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
+          <div><label class="block font-bold mb-1">اللوكيشن (المنطقة / العنوان) <span class="text-rose-500">*</span></label><input type="text" id="brk-loc" required placeholder="مثال: العاشر من رمضان - المنطقة الأولى" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
+          <div><label class="block font-bold mb-1">رابط الموقع على الخريطة (اختياري)</label><input type="url" id="brk-map" dir="ltr" placeholder="https://maps.google.com/..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
+          <div><label class="block font-bold mb-1">ملاحظات (اختياري)</label><textarea id="brk-note" rows="2" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></textarea></div>
+          <div class="flex gap-2"><button type="submit" class="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold">حفظ</button><button type="button" onclick="brkReset()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold">جديد</button></div>
+        </form>
+      </div>
+      <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="flex flex-wrap items-center gap-2 p-3 border-b border-slate-100"><h3 class="text-sm font-bold">مكاتب السماسرة <span id="brk-count" class="text-slate-400 font-normal"></span></h3><span class="flex-1"></span>
+          <input id="brk-q" placeholder="بحث بالاسم / الرقم / المنطقة..." class="p-2 border border-slate-300 rounded-lg text-xs w-56">
+          <button type="button" onclick="brkPrint()" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold text-xs"><i class="fa-solid fa-print"></i> طباعة</button></div>
+        <div class="overflow-x-auto"><table class="w-full text-xs text-right"><thead class="bg-slate-50 text-slate-500"><tr><th class="p-2.5">المكتب</th><th class="p-2.5">التليفون</th><th class="p-2.5">اللوكيشن</th><th class="p-2.5">ملاحظات</th><th class="p-2.5"></th></tr></thead><tbody id="brk-body" class="divide-y divide-slate-100"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+
   <div id="tab-integration" class="tab-content hidden animate-fade-in">
     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 max-w-3xl text-xs">
       <h3 class="text-sm font-bold flex items-center gap-2"><i class="fa-solid fa-globe text-blue-600"></i> رابط الموقع وتضمينه في Google Sites</h3>
@@ -1083,6 +1108,7 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
         <div class="flex flex-wrap gap-2 text-xs">
           <button type="button" onclick="bfPolAddCat()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg font-bold">+ فئة</button>
           <button type="button" onclick="bfPolReset()" class="px-3 py-1.5 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg font-bold">استرجاع الافتراضي</button>
+          <button type="button" onclick="bfPolPrint()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة السياسة</button>
           <button type="button" onclick="bfPolSave()" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg font-bold"><i class="fa-solid fa-floppy-disk ml-1"></i> حفظ السياسة</button></div></div>
       <div id="bf-pol-cats" class="grid grid-cols-1 xl:grid-cols-2 gap-3"></div>
       <p class="text-[11px] text-slate-500 mt-3 leading-6">الحقل الفارغ = بلا حد. «أقصى قهوة» و«أقصى لبن» ضمن إجمالي المشروبات (مثال الإداري: 3 مشروبات، منها بحد أقصى 2 قهوة و2 فيها لبن ⇒ الثالث بدون لبن). أي موظف ممكن تعدّل له أي بند بشكل خاص من زر «تعديل».</p>
@@ -9726,7 +9752,7 @@ import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, setDoc as _setDoc, updateDoc as _updateDoc, deleteDoc as _deleteDoc, onSnapshot, query, where, writeBatch as _writeBatch, getDocs, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 /* ---- حارس الصلاحيات (إضافة / تعديل / حذف) حسب المديول — القواعد في firestore.rules هي الحماية الفعلية ---- */
-const COL_MOD = { apartments:'housing', apartmentsFinance:'housing', employees:'housing', documents:'housing', requests:'housing', carsData:'cars', carsFiles:'cars',
+const COL_MOD = { apartments:'housing', apartmentsFinance:'housing', aptBrokers:'housing', employees:'housing', documents:'housing', requests:'housing', carsData:'cars', carsFiles:'cars',
   buffetItems:'buffet', buffetReceipts:'buffet', buffetAuth:'buffet', buffetIssues:'buffet', stationeryItems:'stationery', stationeryReceipts:'stationery', stationeryAuth:'stationery', stationeryIssues:'stationery', tasks:'tasks' };
 const clView = () => hasAct('housing', 'claim') || hasAct('housing', 'claimedit'), clEdit = () => hasAct('housing', 'claimedit');
 const acts_ = m => ((P && P.access) || {})[m] || [];
@@ -9767,6 +9793,7 @@ const TABS = [
   { key: 'requests',    label: 'طلبات ومصاريف الشقق',     icon: 'fa-receipt',     roles: ['admin','supervisor'] },
   { key: 'documents',   label: 'المستندات والعقود',       icon: 'fa-folder-open', roles: ['admin','supervisor'] },
   { key: 'claim',       label: 'مطالبة صرف المستحقات',    icon: 'fa-file-invoice-dollar', roles: ['admin'] },
+  { key: 'brokers',     label: 'مكاتب سماسرة الشقق',      icon: 'fa-address-book', roles: ['admin'] },
   { key: 'integration', label: 'التضمين والتصدير',        icon: 'fa-link',        roles: ['admin'] },
 ];
 
@@ -9858,6 +9885,7 @@ function startApp() {
   }));
 
   if (P.role === 'admin') {
+    listen(collection(db, 'aptBrokers'), d => S.brokers = d);
     listen(collection(db, 'apartments'), d => S.apts = d);
     listen(collection(db, 'apartmentsFinance'), d => { S.fin = {}; d.forEach(x => S.fin[x.id] = x.rent); }); listen(collection(db, 'aptClaimCfg'), d => { S.cc = {}; d.forEach(x => S.cc[x.id] = x); });
     listen(collection(db, 'employees'), d => S.emps = d);
@@ -10122,6 +10150,42 @@ window.addEventListener('message', async ev => {
 });
 
 /* ---------------------- العرض ---------------------- */
+
+/* ---------------------- مكاتب سماسرة الشقق ---------------------- */
+const brkTel = v => String(v || '').replace(/[^\d+]/g, '');
+function renderBrokers() {
+  const q = String($('brk-q').value || '').trim().toLowerCase(), all = [...(S.brokers || [])].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  const rows = all.filter(b => !q || [b.name, b.phone, b.phone2, b.loc, b.note].join(' ').toLowerCase().includes(q));
+  $('brk-count').textContent = `(${rows.length}${rows.length !== all.length ? ' من ' + all.length : ''})`;
+  const ph = (n, wa) => n ? `<div class="flex items-center gap-1.5 whitespace-nowrap" dir="ltr"><a href="tel:${esc(brkTel(n))}" class="font-bold text-brand-700">${esc(n)}</a>${wa ? `<a href="https://wa.me/${esc(brkTel(n).replace(/^0/, '20'))}" target="_blank" rel="noopener" title="واتساب" class="text-emerald-600"><i class="fa-brands fa-whatsapp"></i></a>` : ''}</div>` : '';
+  $('brk-body').innerHTML = rows.map(b => `<tr class="hover:bg-slate-50"><td class="p-2.5 font-bold">${esc(b.name)}</td><td class="p-2.5">${ph(b.phone, 1)}${ph(b.phone2, 1)}</td>
+    <td class="p-2.5">${esc(b.loc || '')}${b.map && /^https?:\/\//i.test(b.map) ? ` <a href="${esc(b.map)}" target="_blank" rel="noopener" class="text-sky-700 font-bold whitespace-nowrap"><i class="fa-solid fa-location-dot"></i> الخريطة</a>` : ''}</td>
+    <td class="p-2.5 text-slate-500">${esc(b.note || '')}</td>
+    <td class="p-2.5 whitespace-nowrap"><button onclick="brkEdit('${b.id}')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-bold text-[10px]">تعديل</button> <button onclick="brkDel('${b.id}')" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-[10px]"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('')
+    || `<tr><td colspan="5" class="p-6 text-center text-slate-400">${all.length ? 'لا نتائج' : 'لسه مفيش مكاتب — ضيف أول مكتب من النموذج'}</td></tr>`;
+}
+$('brk-q').addEventListener('input', renderBrokers);
+window.brkReset = () => { $('brk-form').reset(); $('brk-id').value = ''; $('brk-title').lastElementChild.textContent = 'إضافة مكتب سمسرة'; };
+window.brkEdit = id => { const b = (S.brokers || []).find(x => x.id === id); if (!b) return; $('brk-id').value = id; $('brk-name').value = b.name || ''; $('brk-phone').value = b.phone || ''; $('brk-phone2').value = b.phone2 || ''; $('brk-loc').value = b.loc || ''; $('brk-map').value = b.map || ''; $('brk-note').value = b.note || ''; $('brk-title').lastElementChild.textContent = 'تعديل مكتب'; $('brk-name').focus(); };
+window.brkDel = id => { const b = (S.brokers || []).find(x => x.id === id); if (!b) return; askConfirm('حذف مكتب', `حذف «${b.name}» من القائمة؟`, async () => { try { await deleteDoc(doc(db, 'aptBrokers', id)); if ($('brk-id').value === id) brkReset(); toast('تم الحذف', 'info'); } catch (err) { toast(errMsg(err), 'error'); } }); };
+$('brk-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = $('brk-id').value, d = { name: $('brk-name').value.trim(), phone: $('brk-phone').value.trim(), phone2: $('brk-phone2').value.trim(), loc: $('brk-loc').value.trim(), map: $('brk-map').value.trim(), note: $('brk-note').value.trim() };
+  if (!d.name || !d.phone || !d.loc) return toast('الاسم والتليفون واللوكيشن مطلوبين', 'warning');
+  try {
+    if (id) await updateDoc(doc(db, 'aptBrokers', id), d); else await setDoc(doc(collection(db, 'aptBrokers')), { ...d, createdAt: Date.now(), createdBy: P.uid });
+    toast('تم الحفظ', 'success'); brkReset();
+  } catch (err) { toast('فشل الحفظ: ' + errMsg(err), 'error'); }
+});
+window.brkPrint = () => {
+  const rows = [...(S.brokers || [])].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')).map((b, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(b.name)}</b></td><td class="c" dir="ltr">${esc(b.phone)}${b.phone2 ? '<br>' + esc(b.phone2) : ''}</td><td>${esc(b.loc || '')}</td><td>${esc(b.note || '')}</td></tr>`).join('');
+  stOpenPrint(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مكاتب سماسرة الشقق</title><style>@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#000;margin:0}
+.hd{display:flex;align-items:center;justify-content:space-between;border-bottom:.6mm solid #d71920;padding-bottom:2mm}.hd img{height:15mm}.hd .tx{flex:1;text-align:center;font-weight:800;font-size:13pt}h1{text-align:center;font-size:14pt;margin:4mm 0}
+table{width:100%;border-collapse:collapse;font-size:10.5pt}th,td{border:.25mm solid #000;padding:1.5mm 2mm}th{background:#e9edf5}td.c{text-align:center}tr{break-inside:avoid}thead{display:table-header-group}</style></head><body>
+<div class="hd"><img src="${OBAK}" alt=""><div class="tx">شركة أوباك للصناعات الغذائية</div><img src="${TOL}" alt=""></div><h1>مكاتب سماسرة الشقق</h1>
+<table><thead><tr><th>#</th><th>المكتب</th><th>التليفون</th><th>اللوكيشن</th><th>ملاحظات</th></tr></thead><tbody>${rows}</tbody></table></body></html>`);
+};
+
 function renderAll() {
   if (!P) return;
   renderStats();
@@ -10131,6 +10195,7 @@ function renderAll() {
   if (currentTab === 'requests') { renderReqAptOptions(); renderRequests(); }
   if (currentTab === 'documents') { renderDocAptOptions(); renderDocs(); }
   if (currentTab === 'claim') renderClaim();
+  if (currentTab === 'brokers') renderBrokers();
   if (currentModule === 'cars') renderCarsFiles();
   if (currentModule === 'buffet') renderBuffet();
   if (currentModule === 'tasks') renderTasks();
@@ -11097,36 +11162,31 @@ const bfDetect = n => { n = String(n || ''); const w = BF_RX.water.test(n), c = 
 const bfFl = it => (it && it.fl && typeof it.fl === 'object') ? it.fl : bfDetect(it && it.name);
 const BF_DEF_CATS = () => ({
   asst:  { name: 'معاون المدير العام وضيوفه', total: null, maxCoffee: null, maxMilk: null, allowCoffee: true,  allowMilk: true,  allowWater: true },
-  mgr:   { name: 'المديرون',                  total: 3,    maxCoffee: null, maxMilk: null, allowCoffee: true,  allowMilk: true,  allowWater: false },
-  admin: { name: 'الإداريون',                 total: 3,    maxCoffee: 2,    maxMilk: 2,    allowCoffee: true,  allowMilk: true,  allowWater: false },
+  mgr:   { name: 'المديرون',                  total: 3,    maxCoffee: 1,    maxMilk: null, allowCoffee: true,  allowMilk: true,  allowWater: false },
+  admin: { name: 'الإداريون',                 total: 3,    maxCoffee: 1,    maxMilk: null, allowCoffee: true,  allowMilk: true,  allowWater: false },
   ops:   { name: 'العاملون بالتشغيل',         total: 2,    maxCoffee: null, maxMilk: null, allowCoffee: false, allowMilk: false, allowWater: false }
 });
 const BF_POL_TEXT = `سياسة صرف المشروبات بالبوفيه
 
 أولًا: معاون المدير العام وضيوفه
-- يحق لمعاون المدير العام الحصول على المشروبات دون حد أقصى طوال يوم العمل.
-- يسري الاستحقاق نفسه على ضيوف معاون المدير العام.
-- تُخصص المياه المعدنية حصريًا لمعاون المدير العام وضيوفه.
+1. يحق لمعاون المدير العام الحصول على المشروبات دون حد أقصى طوال يوم العمل.
+2. يسري الاستحقاق نفسه على ضيوف معاون المدير العام، وضيوف المدير التجاري، وضيوف مدير المصنع.
+3. تُخصص المياه المعدنية والبن والنسكفيه حصريًا لمعاون المدير العام وضيوفه، وضيوف المدير التجاري ومدير المصنع.
 
 ثانيًا: المديرون
-- يحق لكل مدير الحصول على عدد 3 مشروبات يوميًا.
-- يمكن اختيار أي نوع من المشروبات المتاحة بالبوفيه، دون تحديد نوع معين أو تقييد عدد المشروبات من كل نوع.
+1. يحق لكل مدير الحصول على عدد 3 مشروبات يوميًا.
+2. يمكن اختيار أي نوع من المشروبات المتاحة بالبوفيه، بحد أقصى مشروب من القهوة يوميًا.
 
 ثالثًا: الإداريون
-- يحق لكل موظف إداري الحصول على عدد 3 مشروبات يوميًا، وفقًا للضوابط التالية:
-  • بحد أقصى عدد 2 قهوة يوميًا.
-  • المشروب الثالث يكون من المشروبات التي لا تحتوي على الحليب.
+يحق لكل موظف إداري الحصول على عدد 3 مشروبات يوميًا، وفقًا للضوابط التالية:
+1. بحد أقصى مشروب من القهوة يوميًا.
 
-رابعًا: العاملون بالتشغيل
-- يحق لكل عامل من العاملين بالتشغيل الحصول على عدد 2 مشروب يوميًا.
-- يشترط أن تكون المشروبات من الأنواع التي لا تحتوي على القهوة أو الحليب.
-
-خامسًا: ضوابط عامة
-1. يلتزم مسؤول البوفيه بتطبيق هذه السياسة وفقًا للفئة الوظيفية لكل موظف.
-2. لا يجوز تجاوز عدد المشروبات المحدد لكل فئة، باستثناء معاون المدير العام وضيوفه.
-3. لا يجوز صرف المياه المعدنية لأي فئة أخرى، وتُخصص حصريًا لمعاون المدير العام وضيوفه.
-4. يلتزم مسؤول البوفيه بتقديم المشروبات وفقًا للاستحقاقات المحددة، مع حسن التعامل والمحافظة على جودة الخدمة والنظافة.
-5. تتم متابعة الالتزام بهذه السياسة من قِبل الإدارة المختصة.
+رابعًا: ضوابط عامة
+1. يلتزم مسؤول البوفيه بتطبيق هذه السياسة وفقًا للفئة الوظيفية والاستحقاقات المحددة لكل فئة.
+2. لا يجوز تجاوز عدد المشروبات المحدد لكل فئة، باستثناء معاون المدير العام وضيوفه والضيوف المحددين في البند الأول.
+3. تُخصص المياه المعدنية حصريًا لنائب المدير العام وللفئات والضيوف المحددين في البند الأول، ولا يجوز صرفها لباقي الفئات.
+4. يلتزم مسؤول البوفيه بحسن تقديم الخدمة، والمحافظة على نظافة البوفيه وجودة المشروبات.
+5. تتولى إدارة الشئون الادارية متابعة تنفيذ هذه السياسة والتأكد من الالتزام بالضوابط الواردة بها.
 
 يُعمل بهذه السياسة اعتبارًا من تاريخ اعتمادها، ويلتزم جميع العاملين ومسؤول البوفيه بتنفيذ ما ورد بها.`;
 const bfPols = () => (S.bPol && S.bPol.cats && Object.keys(S.bPol.cats).length) ? S.bPol.cats : BF_DEF_CATS();
@@ -11182,6 +11242,19 @@ function bfPolChips(a) {
   return ch(T !== null ? `${T} مشروبات/يوم` : 'بلا حد') + (C !== null ? ch(`قهوة ≤ ${C}`) : '') + (M !== null ? ch(`لبن ≤ ${M}`) : '')
     + (p.allowCoffee === false ? ch('بدون قهوة') : '') + (p.allowMilk === false ? ch('بدون لبن') : '') + (p.allowWater ? ch('مياه معدنية ✓') : '') + (a.ov && Object.keys(a.ov).length ? ch('استثناء خاص') : '');
 }
+window.bfPolPrint = () => {
+  const el = $('bf-pol-text'), txt = ((el && el.value.trim()) || bfPolText()).replace(/\r/g, '');
+  const lines = txt.split('\n'); let title = 'سياسة صرف المشروبات بالبوفيه';
+  if (lines[0] && /سياسة/.test(lines[0]) && !/^(أولًا|ثانيًا|ثالثًا|رابعًا|خامسًا|سادسًا)/.test(lines[0].trim())) title = lines.shift().trim();
+  const body = lines.map(l => { const t = l.trim(); if (!t) return '<div class="sp"></div>'; if (/^(أولًا|ثانيًا|ثالثًا|ثالثا|رابعًا|رابعا|خامسًا|سادسًا)/.test(t)) return `<h4>${esc(t)}</h4>`; if (/^يُعمل بهذه/.test(t)) return `<p class="cl">${esc(t)}</p>`; return `<p class="${/^\s/.test(l) ? 'in' : ''}">${esc(t)}</p>`; }).join('');
+  stOpenPrint(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4 portrait;margin:10mm 16mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#000;margin:0;line-height:1.65;font-size:11.5pt}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8mm;border-bottom:.6mm solid #d71920;padding-bottom:3mm}.hd img{height:15mm;width:auto}.hd .tx{flex:1;text-align:center;font-weight:800;font-size:14pt}.hd .tx small{display:block;font-size:10pt;font-weight:600;color:#444}
+h1{text-align:center;font-size:18pt;margin:4mm 0 2mm;text-decoration:underline}h4{font-size:13.5pt;margin:5mm 0 1mm;border-right:1.2mm solid #c9a227;padding-right:2.5mm}p{margin:.5mm 0}.in{padding-inline-start:8mm}.sp{height:1mm}.cl{font-weight:800;margin-top:4mm;border-top:.3mm solid #000;padding-top:3mm}
+.sg{display:flex;justify-content:space-between;margin-top:10mm;text-align:center;font-weight:800;break-inside:avoid}.sg div{width:40%}.sg i{display:block;height:14mm;border-bottom:.3mm solid #000;margin-top:2mm}</style></head><body>
+<div class="hd"><img src="${OBAK}" alt=""><div class="tx">شركة أوباك للصناعات الغذائية<small>الشؤون الإدارية</small></div><img src="${TOL}" alt=""></div>
+<h1>${esc(title)}</h1>${body}
+<div class="sg"><div>مدير الشؤون الإدارية<i></i></div><div>الاعتماد<i></i></div></div></body></html>`);
+};
 window.bfPolView = () => {
   const ov = scnOverlay(`<div class="scn-h"><b>📜 سياسة صرف البوفيه</b><button type="button" data-x>✕</button></div><div style="white-space:pre-wrap;line-height:1.9;font-size:13px">${esc(bfPolText())}</div>`);
   ov.querySelector('[data-x]').onclick = () => ov.remove();
@@ -11327,7 +11400,7 @@ function renderBfStock() {
   const low = bfSortedItems().filter(bfLow), bar = $('bf-low-bar');
   if (!low.length) BFLOW_ONLY = false;
   bar.classList.toggle('hidden', !low.length);
-  bar.innerHTML = low.length ? `<div class="flex flex-wrap items-center gap-2 p-3 mb-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold text-xs"><span>⚠ ${low.length} صنف وصل لحد إعادة الطلب — محتاج شراء</span><span class="flex-1"></span>
+  bar.innerHTML = low.length ? `<div class="flex flex-wrap items-center gap-2 p-3 mb-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold text-xs"><span>⚠ ${low.length} صنف أقل من حد الطلب — محتاج شراء</span><span class="flex-1"></span>
     <button type="button" onclick="bfLowToggle()" class="px-3 py-1.5 bg-white border border-amber-300 rounded-lg">${BFLOW_ONLY ? 'عرض كل الأصناف' : 'عرض المحتاج فقط'}</button>
     <button type="button" onclick="stPR()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg"><i class="fa-solid fa-cart-shopping"></i> طلب شراء (طباعة)</button></div>` : '';
   if (low.length && !window._bfLowToast) { window._bfLowToast = 1; toast(`⚠ ${low.length} صنف بوفيه وصل لحد إعادة الطلب — محتاج شراء`, 'warning'); }
@@ -11346,7 +11419,7 @@ function renderBfStock() {
   }).join('') || `<tr><td colspan="9" class="p-6 text-center text-slate-400">لا توجد أصناف</td></tr>`;
 }
 let BFLOW_ONLY = false;
-const bfLow = it => { const m = Number(it.minQty) || 0; return m > 0 && bfBalance(it) <= m; };
+const bfLow = it => { const m = Number(it.minQty) || 0; return m > 0 && bfBalance(it) < m; };
 window.bfLowToggle = () => { BFLOW_ONLY = !BFLOW_ONLY; renderBfStock(); };
 /* ===== ماسح QR / باركود ===== */
 const SCN = {
@@ -11747,7 +11820,11 @@ const stTs = x => (x && x.ts && x.ts.toDate) ? x.ts.toDate() : (x && x.ts instan
 S.sItems = []; S.sRecs = []; S.sAuth = []; S.sIss = [];
 let stTab = 'stock', stLimId = null;
 
-const stSum = (arr, itemId) => arr.filter(x => x.itemId === itemId).reduce((s, x) => s + (Number(x.qty) || 0), 0);
+const stOk = x => x.status !== 'pending' && x.status !== 'rejected';          // العمليات القديمة (بدون status) تعتبر معتمدة
+const stApr = () => !!P && (P.role === 'admin' || acts_('stationery').includes('admin'));   // من يحق له اعتماد العمليات
+const stCanRecv = () => isAdmin() || (!!P && acts_('stationery').includes('add') && !stIssueOnly());
+const stPendIss = id => S.sIss.filter(x => x.itemId === id && x.status === 'pending').reduce((t, x) => t + (Number(x.qty) || 0), 0);
+const stSum = (arr, itemId) => arr.filter(x => x.itemId === itemId && stOk(x)).reduce((s, x) => s + (Number(x.qty) || 0), 0);
 const stBalance = it => (Number(it.opening) || 0) + stSum(S.sRecs, it.id) - stSum(S.sIss, it.id);
 const stSortedItems = () => [...S.sItems].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 
@@ -11766,7 +11843,7 @@ const stRemaining = (auth, itemId) => Math.max(0, (Number((auth.limits || {})[it
 const stIssueOnly = () => !!P && P.role !== 'admin' && acts_('stationery').includes('issueonly');
 window.switchStTab = k => {
   if (stIssueOnly()) k = 'issue';
-  if (!isAdmin() && (k === 'recv' || k === 'auth' || k === 'ana')) k = 'stock';
+  if (!isAdmin() && ((k === 'recv' && !stCanRecv()) || k === 'auth' || k === 'ana')) k = 'stock';
   stTab = k;
   ['stock', 'issue', 'recv', 'auth', 'ana'].forEach(t => { $('st-pane-' + t).classList.toggle('hidden', t !== k); $('st-tab-' + t).classList.toggle('active', t === k); });
   renderStationery();
@@ -11774,6 +11851,7 @@ window.switchStTab = k => {
 function setupStationeryUI() {
   { const io = stIssueOnly(); ['stock','recv','auth','ana'].forEach(t => { const b = $('st-tab-' + t); if (b && (io || t === 'stock')) b.classList.toggle('hidden', io); }); }
   document.querySelectorAll('#module-stationery [data-admin]').forEach(el => el.classList.toggle('hidden', !isAdmin()));
+  { const rb = $('st-tab-recv'); if (rb && stCanRecv()) rb.classList.remove('hidden'); }
   if (!isAdmin()) $('st-stock-card').classList.replace('lg:col-span-8', 'lg:col-span-12');
   else $('st-stock-card').classList.replace('lg:col-span-12', 'lg:col-span-8');
   if (!$('st-recv-date').value) $('st-recv-date').value = stDay(new Date());
@@ -11816,17 +11894,43 @@ function renderStAna() {
   fr.srcdoc = AN_HTML;
 }
 
+
+/* --- اعتماد العمليات (صرف / وارد) --- */
+const stBadge = x => x.status === 'pending' ? ' <span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] whitespace-nowrap">⏳ بانتظار الاعتماد</span>'
+  : x.status === 'rejected' ? ' <span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px] whitespace-nowrap">✖ مرفوض</span>'
+  : x.approvedByName ? ` <span class="text-[10px] text-emerald-700 font-bold whitespace-nowrap" title="اعتمد: ${esc(x.approvedByName)}">✔ معتمد</span>` : '';
+const stApproveBtns = (col, id) => `<button onclick="stApprove('${col}','${id}',true)" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold text-[10px]">✔ اعتماد</button> <button onclick="stApprove('${col}','${id}',false)" class="px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded font-bold text-[10px]">✖ رفض</button> `;
+window.stApprove = async (col, id, ok) => {
+  if (!stApr()) return;
+  const arr = col === 'stationeryIssues' ? S.sIss : S.sRecs, x = arr.find(r => r.id === id); if (!x || x.status !== 'pending') return;
+  const grp = col === 'stationeryIssues' && x.batch ? arr.filter(r => r.batch === x.batch && r.status === 'pending') : [x];   // الإيصال كله دفعة واحدة
+  if (ok) for (const r of grp) { const it = S.sItems.find(i => i.id === r.itemId); if (it && stBalance(it) < (Number(r.qty) || 0) && col === 'stationeryIssues') return toast(`رصيد «${r.itemName}» لا يكفي لاعتماد الصرف`, 'error'); }
+  const go = async () => {
+    try { const b = writeBatch(db); grp.forEach(r => b.update(doc(db, col, r.id), { status: ok ? 'approved' : 'rejected', approvedBy: P.uid, approvedByName: P.name, approvedAt: Date.now() })); await b.commit(); toast(ok ? `تم الاعتماد (${grp.length} بند)` : 'تم الرفض', ok ? 'success' : 'info'); }
+    catch (err) { toast(errMsg(err), 'error'); }
+  };
+  ok ? go() : askConfirm('رفض العملية', `رفض ${grp.length > 1 ? grp.length + ' بنود' : 'العملية'} — لن يتأثر الرصيد.`, go);
+};
+function stPendBar() {
+  const host = $('st-low-bar'); if (!host) return; let bar = $('st-pend-bar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'st-pend-bar'; host.parentNode.insertBefore(bar, host); }
+  const pi = S.sIss.filter(x => x.status === 'pending'), pr = S.sRecs.filter(x => x.status === 'pending'), n = new Set(pi.map(x => x.batch || x.id)).size + pr.length;
+  bar.innerHTML = stApr() && n ? `<div class="flex flex-wrap items-center gap-2 p-3 mb-3 rounded-xl bg-sky-50 border border-sky-300 text-sky-900 font-bold text-xs"><span>⏳ ${n} عملية بانتظار اعتمادك${pi.length ? ` — صرف: ${new Set(pi.map(x => x.batch || x.id)).size}` : ''}${pr.length ? ` — وارد: ${pr.length}` : ''}</span><span class="flex-1"></span>
+    ${pi.length ? `<button type="button" onclick="switchStTab('issue')" class="px-3 py-1.5 bg-white border border-sky-300 rounded-lg">مراجعة المنصرف</button>` : ''}${pr.length ? `<button type="button" onclick="switchStTab('recv')" class="px-3 py-1.5 bg-white border border-sky-300 rounded-lg">مراجعة الوارد</button>` : ''}</div>` : '';
+}
+
 /* --- الأصناف والرصيد --- */
 function renderStStock() {
+  stPendBar();
   const q = stNorm($('st-stock-search').value);
   const admin = isAdmin();
   const low = stSortedItems().filter(stLow), bar = $('st-low-bar');
   if (!low.length) STLOW_ONLY = false;
   bar.classList.toggle('hidden', !low.length);
-  bar.innerHTML = low.length ? `<div class="flex flex-wrap items-center gap-2 p-3 mb-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold text-xs"><span>⚠ ${low.length} صنف وصل لحد إعادة الطلب — محتاج شراء</span><span class="flex-1"></span>
+  bar.innerHTML = low.length ? `<div class="flex flex-wrap items-center gap-2 p-3 mb-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold text-xs"><span>⚠ ${low.length} صنف أقل من حد الطلب — محتاج شراء</span><span class="flex-1"></span>
     <button type="button" onclick="stLowToggle()" class="px-3 py-1.5 bg-white border border-amber-300 rounded-lg">${STLOW_ONLY ? 'عرض كل الأصناف' : 'عرض المحتاج فقط'}</button>
     <button type="button" onclick="stPR()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg"><i class="fa-solid fa-cart-shopping"></i> طلب شراء (طباعة)</button></div>` : '';
-  if (low.length && !window._stLowToast) { window._stLowToast = 1; toast(`⚠ ${low.length} صنف وصل لحد إعادة الطلب — محتاج شراء`, 'warning'); }
+  if (low.length && !window._stLowToast) { window._stLowToast = 1; toast(`⚠ ${low.length} صنف أقل من حد الطلب — محتاج شراء`, 'warning'); }
   const rows = stSortedItems().filter(it => (!q || stNorm(it.name).includes(q)) && (!STLOW_ONLY || stLow(it)));
   $('st-stock-body').innerHTML = rows.map(it => {
     const bal = stBalance(it), mn = Number(it.minQty) || 0, lw = stLow(it);
@@ -11843,17 +11947,17 @@ function renderStStock() {
 }
 $('st-stock-search').addEventListener('input', renderStStock);
 let STLOW_ONLY = false;
-const stLow = it => { const m = Number(it.minQty) || 0; return m > 0 && stBalance(it) <= m; };
-const stSug = it => { const rq = Number(it.reorderQty) || 0; return rq > 0 ? rq : Math.max(Math.ceil((Number(it.minQty) || 0) * 2 - stBalance(it)), 1); };
+const stLow = it => { const m = Number(it.minQty) || 0; return m > 0 && stBalance(it) < m; };   // أقل من حد الطلب
+const stSug = it => Math.max(Math.ceil((Number(it.minQty) || 0) - stBalance(it)), 0);   // المطلوب = حد الطلب − الرصيد الحالي
 window.stLowToggle = () => { STLOW_ONLY = !STLOW_ONLY; renderStStock(); };
-const bfSug = it => { const rq = Number(it.reorderQty) || 0; return rq > 0 ? rq : Math.max(Math.ceil((Number(it.minQty) || 0) * 2 - bfBalance(it)), 1); };
+const bfSug = it => Math.max(Math.ceil((Number(it.minQty) || 0) - bfBalance(it)), 0);
 function stPRList() {
   const a = stSortedItems().filter(stLow).map(it => ({ k: 's' + it.id, g: 'الأدوات المكتبية', it, bal: stBalance(it), sug: stSug(it) }));
   const b = bfSortedItems().filter(bfLow).map(it => ({ k: 'b' + it.id, g: 'البوفيه', it, bal: bfBalance(it), sug: bfSug(it) }));
   return a.concat(b);
 }
 window.stPR = () => {
-  const low = stPRList(); if (!low.length) return toast('مفيش أصناف وصلت لحد الطلب', 'warning');
+  const low = stPRList(); if (!low.length) return toast('مفيش أصناف أقل من حد الطلب', 'warning');
   let m = $('st-pr-modal'); if (m) m.remove(); m = document.createElement('div'); m.id = 'st-pr-modal'; m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:14px';
   const grp = [...new Set(low.map(x => x.g))];
   m.innerHTML = `<div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[88vh] flex flex-col text-xs" dir="rtl" style="background:#fff;border-radius:16px;width:100%;max-width:680px;max-height:88vh;display:flex;flex-direction:column;font-size:12px;box-shadow:0 20px 50px rgba(0,0,0,.35)"><div class="p-4 border-b border-slate-200 font-bold text-sm" style="padding:14px 16px;border-bottom:1px solid #e2e8f0;font-weight:800;font-size:14px">🛒 طلب شراء — الأصناف اللي وصلت لحد إعادة الطلب (الأدوات المكتبية والبوفيه)</div>
@@ -11871,7 +11975,7 @@ window.stPR = () => {
 function stPRPrint(L, note) {
   const today = new Date().toLocaleDateString('en-GB'), grp = [...new Set(L.map(x => x.g))], what = grp.join(' و');
   let n = 0;
-  const rows = grp.map(g => (grp.length > 1 ? `<tr class="gh"><td colspan="6">${g}</td></tr>` : '') + L.filter(x => x.g === g).map(x => `<tr><td class="c">${++n}</td><td><b>${esc(x.it.name)}</b></td><td class="c">${esc(x.it.code || '—')}</td><td class="c">${esc(x.it.unit || '—')}</td><td class="c">${stNum(x.bal)}</td><td class="c"><b>${stNum(x.q)}</b></td></tr>`).join('')).join('');
+  const rows = grp.map(g => (grp.length > 1 ? `<tr class="gh"><td colspan="7">${g}</td></tr>` : '') + L.filter(x => x.g === g).map(x => `<tr><td class="c">${++n}</td><td><b>${esc(x.it.name)}</b></td><td class="c">${esc(x.it.code || '—')}</td><td class="c">${esc(x.it.unit || '—')}</td><td class="c">${stNum(x.bal)}</td><td class="c">${stNum(x.it.minQty)}</td><td class="c"><b>${stNum(x.q)}</b></td></tr>`).join('')).join('');
   const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طلب شراء</title><style>@page{size:A4 portrait;margin:14mm 16mm}*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:12.5pt;line-height:1.9;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:8mm;border-bottom:.6mm solid #d71920;padding-bottom:3mm}.hd img{height:17mm;width:auto}.hd .tx{flex:1;text-align:center;font-weight:800;font-size:14pt;line-height:1.5}.hd .tx small{display:block;font-size:10pt;font-weight:600;color:#444}
 .dt{text-align:left;margin:4mm 0 2mm;font-size:11pt}.to{font-weight:800;font-size:13pt;margin-top:2mm}.fr{font-weight:700;margin-bottom:3mm}h1{text-align:center;font-size:15pt;margin:4mm 0;text-decoration:underline}p{margin:2mm 0}
@@ -11883,7 +11987,7 @@ table{width:100%;border-collapse:collapse;margin:4mm 0;font-size:11.5pt;line-hei
 <h1>طلب شراء</h1>
 <p>تحية طيبة وبعد،،،</p>
 <p>برجاء اعتماد طلب الشراء الخاص بـ<b>${what}</b>، وذلك على النحو التالي:</p>
-<table><thead><tr><th style="width:10mm">م</th><th>الصنف</th><th>الكود</th><th>الوحدة</th><th>الرصيد الحالي</th><th>الكمية المطلوبة</th></tr></thead><tbody>${rows}</tbody></table>
+<table><thead><tr><th style="width:10mm">م</th><th>الصنف</th><th>الكود</th><th>الوحدة</th><th>الرصيد الحالي</th><th>حد الطلب</th><th>الكمية المطلوبة</th></tr></thead><tbody>${rows}</tbody></table>
 ${note ? `<p><b>ملاحظات:</b> ${esc(note)}</p>` : ''}
 <div class="cl">وتفضلوا بقبول فائق الاحترام،،،</div>
 <div class="sg">مدير الشؤون الإدارية<div></div>التوقيع</div>
@@ -12044,7 +12148,7 @@ h1{text-align:center;font-size:16pt;margin:5mm 0 3mm;text-decoration:underline}.
 table{width:100%;border-collapse:collapse;font-size:11.5pt;line-height:1.5}th,td{border:.25mm solid #000;padding:1.8mm 2.4mm}th{background:#e9edf5;text-align:center}td.c{text-align:center}tr{break-inside:avoid}
 .sg{display:flex;justify-content:space-between;gap:20mm;margin-top:16mm}.sg div{flex:1;text-align:center;font-weight:800}.sg i{display:block;height:20mm;border-bottom:.3mm solid #000;margin:2mm 0 1mm}.sg span{font-weight:600;font-size:11pt}.ft{margin-top:10mm;font-size:9pt;color:#666;text-align:center}</style></head><body>
 <div class="hd"><img src="${OBAK}" alt=""><div class="tx">شركة أوباك للصناعات الغذائية<small>الشؤون الإدارية — مخزن الأدوات المكتبية</small></div><img src="${TOL}" alt=""></div>
-<h1>إيصال صرف أدوات مكتبية</h1>
+<h1>إيصال صرف أدوات مكتبية</h1>${m.pending ? '<div style="text-align:center;font-weight:800;border:.4mm dashed #000;padding:1.2mm;margin-bottom:3mm">إيصال مبدئي — بانتظار اعتماد الأدمن</div>' : ''}
 <div class="meta"><div><b>رقم الإيصال:</b> ${esc(m.no)}</div><div><b>التاريخ:</b> ${esc(m.date)}</div><div><b>الوقت:</b> ${esc(m.time)}</div><div><b>المستلم:</b> ${esc(m.recv || '................................')}</div></div>
 <table><thead><tr><th style="width:10mm">م</th><th>الصنف</th><th>الوحدة</th><th>الكمية المصروفة</th></tr></thead><tbody>${rows}</tbody></table>
 ${m.note ? `<p><b>ملاحظات:</b> ${esc(m.note)}</p>` : ''}
@@ -12054,23 +12158,23 @@ ${m.note ? `<p><b>ملاحظات:</b> ${esc(m.note)}</p>` : ''}
 window.stReprint = id => {
   const x = S.sIss.find(r => r.id === id); if (!x) return;
   const grp = x.batch ? S.sIss.filter(r => r.batch === x.batch) : [x], d = stTs(x);
-  stIssuePrint(grp.map(r => ({ name: r.itemName, unit: r.unit, qty: r.qty })), { no: x.no || (x.batch ? String(x.batch).slice(-6).toUpperCase() : x.id.slice(-6).toUpperCase()), date: stDate(d), time: stTime(d), recv: x.recvName || (x.authName && x.authName !== '—' ? x.authName : ''), note: x.note || '', by: x.createdByName || '' });
+  stIssuePrint(grp.map(r => ({ name: r.itemName, unit: r.unit, qty: r.qty })), { no: x.no || (x.batch ? String(x.batch).slice(-6).toUpperCase() : x.id.slice(-6).toUpperCase()), date: stDate(d), time: stTime(d), recv: x.recvName || (x.authName && x.authName !== '—' ? x.authName : ''), note: x.note || '', by: x.createdByName || '', pending: grp.some(r => r.status === 'pending') });
 };
 $('st-issue-form').addEventListener('submit', async e => {
   e.preventDefault();
   { const id = $('st-issue-item').value, q = parseFloat($('st-issue-qty').value); if (id && q > 0) { if (!stCartAdd(id, q)) return; $('st-issue-qty').value = ''; } }
   if (!ST_CART.length) return toast('أضف صنف واحد على الأقل', 'warning');
-  for (const l of ST_CART) { const it = S.sItems.find(x => x.id === l.id); if (!it || l.qty > stBalance(it)) return toast(`الكمية أكبر من رصيد «${it ? it.name : '؟'}»`, 'error'); }
+  for (const l of ST_CART) { const it = S.sItems.find(x => x.id === l.id); if (!it || l.qty > stBalance(it) - (stApr() ? 0 : stPendIss(it.id))) return toast(`الكمية أكبر من الرصيد المتاح لـ «${it ? it.name : '؟'}» (بعد خصم عمليات الصرف المعلّقة)`, 'error'); }
   const btn = $('st-issue-btn'); btn.disabled = true; const label = btn.innerHTML; btn.textContent = 'جارٍ التسجيل...';
   const recv = $('st-issue-recv').value.trim(), note = $('st-issue-note').value.trim(), batch = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), no = batch.slice(-6).toUpperCase(), now = new Date();
   const lines = ST_CART.map(l => { const it = S.sItems.find(x => x.id === l.id); return { it, qty: l.qty }; });
   try {
     const b = writeBatch(db);
-    lines.forEach(({ it, qty }) => b.set(doc(collection(db, 'stationeryIssues')), { itemId: it.id, itemName: it.name, unit: it.unit || '', qty, authId: '', authName: recv || '—', recvName: recv, batch, no, note, ts: serverTimestamp(), createdBy: P.uid, createdByName: P.name }));
+    lines.forEach(({ it, qty }) => b.set(doc(collection(db, 'stationeryIssues')), { itemId: it.id, itemName: it.name, unit: it.unit || '', qty, authId: '', authName: recv || '—', recvName: recv, batch, no, note, ts: serverTimestamp(), createdBy: P.uid, createdByName: P.name, ...(stApr() ? { status: 'approved', approvedBy: P.uid, approvedByName: P.name, approvedAt: Date.now() } : { status: 'pending' }) }));
     await b.commit();
     ST_CART = []; renderStCart(); $('st-issue-qty').value = ''; $('st-issue-note').value = ''; $('st-issue-recv').value = '';
-    toast('تم تسجيل الصرف', 'success');
-    stIssuePrint(lines.map(({ it, qty }) => ({ name: it.name, unit: it.unit, qty })), { no, date: stDate(now), time: stTime(now), recv, note, by: P.name });
+    toast(stApr() ? 'تم تسجيل الصرف' : 'تم تسجيل الصرف — بانتظار اعتماد الأدمن ولن يخصم من الرصيد قبله', 'success');
+    stIssuePrint(lines.map(({ it, qty }) => ({ name: it.name, unit: it.unit, qty })), { no, date: stDate(now), time: stTime(now), recv, note, by: P.name, pending: !stApr() });
   } catch (err) { toast('فشل التسجيل: ' + errMsg(err), 'error'); }
   btn.disabled = false; btn.innerHTML = label;
 });
@@ -12080,12 +12184,12 @@ function renderStIssues() {
   const q = stNorm($('st-iss-search').value), day = $('st-iss-date').value, admin = isAdmin();
   const rows = S.sIss.map(x => ({ x, d: stTs(x) })).filter(({ x, d }) =>
     (!selI.value || x.itemId === selI.value) && (!day || stDay(d) === day) && (!q || stNorm(x.authName + ' ' + x.itemName + ' ' + (x.note || '')).includes(q)))
-    .sort((a, b) => b.d - a.d);
+    .sort((a, b) => ((b.x.status === 'pending') - (a.x.status === 'pending')) || b.d - a.d);
   $('st-iss-body').innerHTML = rows.map(({ x, d }) => `<tr class="hover:bg-slate-50">
     <td class="p-2.5">${stDate(d)}</td><td class="p-2.5">${stTime(d)}</td><td class="p-2.5 font-bold">${esc(x.authName)}</td>
-    <td class="p-2.5">${esc(x.itemName)}</td><td class="p-2.5 font-bold text-rose-700">${stNum(x.qty)} <span class="text-slate-400 font-normal">${esc(x.unit || '')}</span></td>
+    <td class="p-2.5">${esc(x.itemName)}${stBadge(x)}</td><td class="p-2.5 font-bold text-rose-700">${stNum(x.qty)} <span class="text-slate-400 font-normal">${esc(x.unit || '')}</span></td>
     <td class="p-2.5 text-slate-500">${esc(x.createdByName || '')}</td>
-    <td class="p-2.5 text-center whitespace-nowrap"><button onclick="stReprint('${x.id}')" class="px-2 py-1 bg-amber-50 text-amber-800 hover:bg-amber-100 rounded font-bold text-[10px]"><i class="fa-solid fa-print"></i> إيصال</button>${x.chunks ? ` <button onclick="openStFile('stationeryIssues','${x.id}')" class="px-2 py-1 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded font-bold text-[10px]"><i class="fa-solid fa-paperclip"></i> مرفق</button>` : ''}
+    <td class="p-2.5 text-center whitespace-nowrap"><button onclick="stReprint('${x.id}')" class="px-2 py-1 bg-amber-50 text-amber-800 hover:bg-amber-100 rounded font-bold text-[10px]"><i class="fa-solid fa-print"></i> إيصال</button>${stApr() && x.status === 'pending' ? stApproveBtns('stationeryIssues', x.id) : ''}${x.chunks ? ` <button onclick="openStFile('stationeryIssues','${x.id}')" class="px-2 py-1 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded font-bold text-[10px]"><i class="fa-solid fa-paperclip"></i> مرفق</button>` : ''}
     ${admin ? `<button onclick="deleteStIssue('${x.id}')" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-[10px]"><i class="fa-solid fa-trash"></i></button>` : ''}</td></tr>`).join('')
     || `<tr><td colspan="7" class="p-6 text-center text-slate-400">لا توجد عمليات صرف</td></tr>`;
   $('st-iss-total').textContent = rows.length ? `عدد العمليات: ${rows.length}` : '';
@@ -12100,15 +12204,15 @@ function renderStRecv() {
   const sel = $('st-recv-item'), cur = sel.value;
   sel.innerHTML = `<option value="">-- اختر الصنف --</option>` + stSortedItems().map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join(''); sel.value = cur;
   if (!$('st-recv-date').value) $('st-recv-date').value = stDay(new Date());
-  $('st-recv-body').innerHTML = [...S.sRecs].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0)).map(x => `<tr class="hover:bg-slate-50">
-    <td class="p-2.5">${esc(x.date)}</td><td class="p-2.5 font-bold">${esc(x.itemName)}</td><td class="p-2.5 font-bold text-emerald-700">${stNum(x.qty)} <span class="text-slate-400 font-normal">${esc(x.unit || '')}</span></td>
+  $('st-recv-body').innerHTML = [...S.sRecs].sort((a, b) => ((b.status === 'pending') - (a.status === 'pending')) || (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0)).map(x => `<tr class="hover:bg-slate-50">
+    <td class="p-2.5">${esc(x.date)}</td><td class="p-2.5 font-bold">${esc(x.itemName)}${stBadge(x)}</td><td class="p-2.5 font-bold text-emerald-700">${stNum(x.qty)} <span class="text-slate-400 font-normal">${esc(x.unit || '')}</span></td>
     <td class="p-2.5 text-slate-500">${esc(x.note || '')}</td>
     <td class="p-2.5 text-center whitespace-nowrap">${x.chunks ? `<button onclick="openStFile('stationeryReceipts','${x.id}')" class="px-2 py-1 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded font-bold text-[10px]"><i class="fa-solid fa-paperclip"></i> عرض</button>` : ''}
-    <button onclick="deleteStRecv('${x.id}')" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-[10px]"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('')
+    ${stApr() && x.status === 'pending' ? stApproveBtns('stationeryReceipts', x.id) : ''}${isAdmin() ? `<button onclick="deleteStRecv('${x.id}')" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-[10px]"><i class="fa-solid fa-trash"></i></button>` : ''}</td></tr>`).join('')
     || `<tr><td colspan="5" class="p-6 text-center text-slate-400">لا يوجد وارد</td></tr>`;
 }
 $('st-recv-form').addEventListener('submit', async e => {
-  e.preventDefault(); if (!isAdmin()) return;
+  e.preventDefault(); if (!stCanRecv()) return;
   const it = S.sItems.find(x => x.id === $('st-recv-item').value), qty = parseFloat($('st-recv-qty').value), file = $('st-recv-file').files[0];
   if (!it || !(qty > 0)) return toast('اختر الصنف واكتب كمية صحيحة', 'warning');
   if (file && file.size > MAX_DOC) return toast('المرفق أكبر من 5 ميجابايت', 'warning');
@@ -12116,9 +12220,9 @@ $('st-recv-form').addEventListener('submit', async e => {
   try {
     let ref, meta = {};
     if (file) ({ ref, meta } = await stUploadFile('stationeryReceipts', file)); else ref = doc(collection(db, 'stationeryReceipts'));
-    await setDoc(ref, { itemId: it.id, itemName: it.name, unit: it.unit || '', qty, date: $('st-recv-date').value, note: $('st-recv-note').value.trim(), createdAt: Date.now(), createdBy: P.uid, ...meta });
+    await setDoc(ref, { itemId: it.id, itemName: it.name, unit: it.unit || '', qty, date: $('st-recv-date').value, note: $('st-recv-note').value.trim(), createdAt: Date.now(), createdBy: P.uid, createdByName: P.name, ...(stApr() ? { status: 'approved', approvedBy: P.uid, approvedByName: P.name, approvedAt: Date.now() } : { status: 'pending' }), ...meta });
     $('st-recv-qty').value = ''; $('st-recv-note').value = ''; $('st-recv-file').value = '';
-    toast('تم تسجيل الوارد', 'success');
+    toast(stApr() ? 'تم تسجيل الوارد' : 'تم تسجيل الوارد — بانتظار اعتماد الأدمن ولن يُضاف للرصيد قبله', 'success');
   } catch (err) { toast('فشل التسجيل: ' + errMsg(err), 'error'); }
   btn.disabled = false; btn.innerHTML = label;
 });
@@ -12747,7 +12851,7 @@ async function migrateOld(email, pass, log) {
     : Array.isArray(v) ? v.map(remap)
     : (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, remap(x)]))
     : v;
-  const COLS = [['apartments'], ['apartmentsFinance'], ['employees'], ['requests'], ['documents', 'chunks'], ['carsData'], ['carsFiles', 'chunks'],
+  const COLS = [['apartments'], ['apartmentsFinance'], ['aptBrokers'], ['employees'], ['requests'], ['documents', 'chunks'], ['carsData'], ['carsFiles', 'chunks'],
     ['buffetItems'], ['buffetReceipts', 'chunks'], ['buffetAuth'], ['buffetIssues', 'chunks'],
     ['stationeryItems'], ['stationeryReceipts', 'chunks'], ['stationeryAuth'], ['stationeryIssues', 'chunks'], ['tasks']];
   for (const [col, sub] of COLS) {
