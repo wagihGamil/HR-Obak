@@ -1236,7 +1236,8 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
             <span class="font-bold text-slate-600"><i class="fa-regular fa-clock ml-1"></i> التاريخ والوقت (تلقائي)</span>
             <span id="st-issue-clock" class="font-bold text-slate-800"></span></div>
           <div><label class="block font-bold mb-1">المستلم <span class="text-slate-400 font-normal">(الاسم بيظهر في الإيصال)</span></label>
-            <input type="text" id="st-issue-recv" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
+            <input type="text" id="st-issue-recv" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl">
+            <label class="flex items-center gap-2 mt-2 text-[11px] font-bold text-amber-800 cursor-pointer"><input type="checkbox" id="st-issue-bf" onchange="stBfToggle()"> ☕ المستلم: البوفيه — يتسجل وارد في مديول البوفيه عند الاعتماد</label></div>
           <div><label class="block font-bold mb-1">ملاحظات</label>
             <input type="text" id="st-issue-note" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"></div>
           <button type="submit" id="st-issue-btn" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl"><i class="fa-solid fa-print ml-1"></i> تسجيل الصرف وطباعة الإيصال</button>
@@ -5578,7 +5579,10 @@ function ocChart(kind,opt){
   const th=isA?'b':'g', dsub=opt.depts?' — '+[...opt.depts].map(esc).join('، '):'';
   const top=opt.compact?`<div class="oc-top"><div class="oc-ttl"><h2 style="font-size:20px">${isA?'الهيكل الحالي للموظفين':'الهيكل التنظيمي المخطط'}${dsub}</h2></div><div class="oc-sb" style="font-weight:700;color:var(--ac)">${ocNum(totalJobs)} ${isA?'موظف':'وظيفة'} · ${cols.length} أقسام</div></div>`
    :`<div class="oc-top"><div class="oc-ttl"><div class="oc-co">شركة أوباك للصناعات الغذائية</div><h2>${isA?'الهيكل الحالي للموظفين':'الهيكل التنظيمي المخطط'}${dsub}</h2><div class="oc-sb">${isA?'الموظفون الحاليون حسب الأقسام والوظائف (مقارنة بالمخطط)':'خطة التعيينات حسب الأقسام والوظائف'}${isA&&OC.data.emps&&OC.data.emps.at?' · آخر رفع '+ocDate(OC.data.emps.at):''}</div></div><div class="oc-box"><b>${ocNum(totalJobs)}</b><span>${isA?'إجمالي الموظفين':'إجمالي الوظائف'}</span></div><div class="oc-box w"><b>${cols.length}</b><span>أقسام</span></div></div><div class="oc-line"></div>`;
-  return `<div class="oc ${th}${opt.int?' int':''}">${top}<div class="oc-cols">${cols.join('')}</div>${opt.compact?'':OC_FT(kind)}</div>`;
+  let top2=top; if(!opt.int){ const hh=opt.compact?34:52, L=u=>`<img src="${u}" alt="" style="height:${hh}px;width:auto;flex:none">`;   // الطباعة: لوجو الشركة والمجموعة + العنوان في المنتصف
+    top2=top.replace('<div class="oc-top">','<div class="oc-top">'+L(OBAK)).replace('<div class="oc-ttl">','<div class="oc-ttl" style="text-align:center">');
+    top2=top2.includes('<div class="oc-line">')?top2.replace('</div><div class="oc-line">',L(TOL)+'</div><div class="oc-line">'):top2.replace(/<\/div>$/,L(TOL)+'</div>'); }
+  return `<div class="oc ${th}${opt.int?' int':''}">${top2}<div class="oc-cols">${cols.join('')}</div>${opt.compact?'':OC_FT(kind)}</div>`;
 }
 
 /* ----- الاستيراد من Excel ----- */
@@ -5857,7 +5861,7 @@ function ocReportHtml(){
   const C=OC.C, S=ocStats(), rows=C.P.map(r=>({r,cur:C.cur(r.id),rem:C.rem(r),al:ocAlloc(r.id)})).filter(x=>x.rem>0);
   const phases=OC.data.plan.phases.slice().sort((a,b)=>String(a.start).localeCompare(String(b.start)));
   const tr=rows.reduce((s,x)=>s+x.rem,0);
-  return `<div class="rep"><div class="rh"><div><div class="rc">شركة أوباك للصناعات الغذائية</div><h1>تقرير خطة التعيينات</h1><div class="rs">تاريخ التقرير: ${ocDate(new Date().toISOString().slice(0,10))}</div></div>
+  return `<div class="rep"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><img src="${OBAK}" alt="" style="height:50px;width:auto"><img src="${TOL}" alt="" style="height:50px;width:auto"></div><div class="rh"><div style="flex:1;text-align:center"><div class="rc">شركة أوباك للصناعات الغذائية</div><h1>تقرير خطة التعيينات</h1><div class="rs">تاريخ التقرير: ${ocDate(new Date().toISOString().slice(0,10))}</div></div>
    <div class="rb"><div><b>${ocNum(S.planned)}</b>المخطط</div><div><b>${ocNum(S.matched)}</b>الحاليون المربوطون</div><div class="r"><b>${ocNum(tr)}</b>المتبقي</div></div></div>
    <h2>المتبقي من كل وظيفة</h2><table><thead><tr><th>القسم</th><th>الوظيفة</th><th>المخطط</th><th>الحالي</th><th>المتبقي</th><th>موزّع على مراحل</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.r.dept)}</td><td>${esc(x.r.job)}</td><td>${ocNum(x.r.count)}</td><td>${ocNum(x.cur)}</td><td><b>${ocNum(x.rem)}</b></td><td>${ocNum(Math.min(x.al,x.rem))}</td></tr>`).join('')||'<tr><td colspan="6">لا توجد وظائف متبقية</td></tr>'}<tr class="t"><td colspan="4">الإجمالي</td><td>${ocNum(tr)}</td><td>${ocNum(rows.reduce((s,x)=>s+Math.min(x.al,x.rem),0))}</td></tr></tbody></table>
    <h2>مراحل التعيين</h2>${phases.map(p=>`<div class="ph"><h3>${esc(p.name)} <small>من ${ocDate(p.start)} إلى ${ocDate(p.end)} — ${ocNum(p.items.reduce((s,i)=>s+i.n,0))} وظيفة</small></h3>${p.note?`<div class="rs">${esc(p.note)}</div>`:''}<table><thead><tr><th>القسم</th><th>الوظيفة</th><th>العدد</th></tr></thead><tbody>${p.items.map(i=>{ const r=C.byId.get(i.pid); return r?`<tr><td>${esc(r.dept)}</td><td>${esc(r.job)}</td><td>${ocNum(i.n)}</td></tr>`:''; }).join('')}</tbody></table></div>`).join('')||'<div class="rs">لم يتم تحديد مراحل بعد.</div>'}</div>`;
@@ -11895,6 +11899,19 @@ function renderStAna() {
 }
 
 
+
+/* --- صرف للبوفيه: يتحول وارد في مديول البوفيه عند الاعتماد --- */
+window.stBfToggle = () => { const on = $('st-issue-bf').checked, r = $('st-issue-recv'); if (on) { r.dataset.prev = r.value; r.value = 'البوفيه'; r.readOnly = true; } else { r.readOnly = false; if (r.value === 'البوفيه') r.value = r.dataset.prev || ''; } };
+function stBfRecs(rows, no, srcIds) {                          // يطابق الأصناف بالاسم مع أصناف البوفيه
+  const miss = [], recs = [], dt = stDay(new Date());
+  rows.forEach((r, i) => {
+    const bi = (S.bItems || []).find(x => stNorm(x.name) === stNorm(r.itemName || r.name));
+    if (!bi) { miss.push(r.itemName || r.name); return; }
+    recs.push({ itemId: bi.id, itemName: bi.name, unit: bi.unit || r.unit || '', qty: Number(r.qty) || 0, date: dt, note: `وارد من الأدوات المكتبية — إيصال ${no}`, src: 'stationery', srcNo: no, srcId: (srcIds || [])[i] || '', createdAt: Date.now(), createdBy: P.uid });
+  });
+  return { miss, recs };
+}
+
 /* --- اعتماد العمليات (صرف / وارد) --- */
 const stBadge = x => x.status === 'pending' ? ' <span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] whitespace-nowrap">⏳ بانتظار الاعتماد</span>'
   : x.status === 'rejected' ? ' <span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px] whitespace-nowrap">✖ مرفوض</span>'
@@ -11905,8 +11922,13 @@ window.stApprove = async (col, id, ok) => {
   const arr = col === 'stationeryIssues' ? S.sIss : S.sRecs, x = arr.find(r => r.id === id); if (!x || x.status !== 'pending') return;
   const grp = col === 'stationeryIssues' && x.batch ? arr.filter(r => r.batch === x.batch && r.status === 'pending') : [x];   // الإيصال كله دفعة واحدة
   if (ok) for (const r of grp) { const it = S.sItems.find(i => i.id === r.itemId); if (it && stBalance(it) < (Number(r.qty) || 0) && col === 'stationeryIssues') return toast(`رصيد «${r.itemName}» لا يكفي لاعتماد الصرف`, 'error'); }
+  let bfR = null;
+  if (ok && col === 'stationeryIssues' && grp.some(r => r.toBuffet)) {
+    bfR = stBfRecs(grp, x.no || '', grp.map(r => r.id));
+    if (bfR.miss.length) return toast('أصناف غير موجودة في مديول البوفيه (ضيفها هناك الأول): ' + bfR.miss.join('، '), 'error');
+  }
   const go = async () => {
-    try { const b = writeBatch(db); grp.forEach(r => b.update(doc(db, col, r.id), { status: ok ? 'approved' : 'rejected', approvedBy: P.uid, approvedByName: P.name, approvedAt: Date.now() })); await b.commit(); toast(ok ? `تم الاعتماد (${grp.length} بند)` : 'تم الرفض', ok ? 'success' : 'info'); }
+    try { const b = writeBatch(db); if (bfR) bfR.recs.forEach(r => b.set(doc(collection(db, 'buffetReceipts')), r)); grp.forEach(r => b.update(doc(db, col, r.id), { status: ok ? 'approved' : 'rejected', approvedBy: P.uid, approvedByName: P.name, approvedAt: Date.now() })); await b.commit(); toast(ok ? `تم الاعتماد (${grp.length} بند)${bfR ? ' وتسجيله وارد في البوفيه' : ''}` : 'تم الرفض', ok ? 'success' : 'info'); }
     catch (err) { toast(errMsg(err), 'error'); }
   };
   ok ? go() : askConfirm('رفض العملية', `رفض ${grp.length > 1 ? grp.length + ' بنود' : 'العملية'} — لن يتأثر الرصيد.`, go);
@@ -12168,11 +12190,15 @@ $('st-issue-form').addEventListener('submit', async e => {
   const btn = $('st-issue-btn'); btn.disabled = true; const label = btn.innerHTML; btn.textContent = 'جارٍ التسجيل...';
   const recv = $('st-issue-recv').value.trim(), note = $('st-issue-note').value.trim(), batch = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), no = batch.slice(-6).toUpperCase(), now = new Date();
   const lines = ST_CART.map(l => { const it = S.sItems.find(x => x.id === l.id); return { it, qty: l.qty }; });
+  const toBf = $('st-issue-bf').checked && recv === 'البوفيه';
+  let bfR = null;
+  if (toBf && stApr()) { bfR = stBfRecs(lines.map(l => ({ itemName: l.it.name, unit: l.it.unit, qty: l.qty })), no); if (bfR.miss.length) { btn.disabled = false; btn.innerHTML = label; return toast('أصناف غير موجودة في مديول البوفيه (ضيفها هناك الأول): ' + bfR.miss.join('، '), 'error'); } }
   try {
     const b = writeBatch(db);
-    lines.forEach(({ it, qty }) => b.set(doc(collection(db, 'stationeryIssues')), { itemId: it.id, itemName: it.name, unit: it.unit || '', qty, authId: '', authName: recv || '—', recvName: recv, batch, no, note, ts: serverTimestamp(), createdBy: P.uid, createdByName: P.name, ...(stApr() ? { status: 'approved', approvedBy: P.uid, approvedByName: P.name, approvedAt: Date.now() } : { status: 'pending' }) }));
+    if (bfR) bfR.recs.forEach(r => b.set(doc(collection(db, 'buffetReceipts')), r));
+    lines.forEach(({ it, qty }) => b.set(doc(collection(db, 'stationeryIssues')), { toBuffet: toBf, itemId: it.id, itemName: it.name, unit: it.unit || '', qty, authId: '', authName: recv || '—', recvName: recv, batch, no, note, ts: serverTimestamp(), createdBy: P.uid, createdByName: P.name, ...(stApr() ? { status: 'approved', approvedBy: P.uid, approvedByName: P.name, approvedAt: Date.now() } : { status: 'pending' }) }));
     await b.commit();
-    ST_CART = []; renderStCart(); $('st-issue-qty').value = ''; $('st-issue-note').value = ''; $('st-issue-recv').value = '';
+    ST_CART = []; renderStCart(); $('st-issue-qty').value = ''; $('st-issue-note').value = ''; $('st-issue-recv').value = ''; $('st-issue-recv').readOnly = false; $('st-issue-bf').checked = false;
     toast(stApr() ? 'تم تسجيل الصرف' : 'تم تسجيل الصرف — بانتظار اعتماد الأدمن ولن يخصم من الرصيد قبله', 'success');
     stIssuePrint(lines.map(({ it, qty }) => ({ name: it.name, unit: it.unit, qty })), { no, date: stDate(now), time: stTime(now), recv, note, by: P.name, pending: !stApr() });
   } catch (err) { toast('فشل التسجيل: ' + errMsg(err), 'error'); }
