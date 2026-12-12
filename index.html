@@ -11902,16 +11902,17 @@ function renderStAna() {
 
 /* --- صرف للبوفيه: يتحول وارد في مديول البوفيه عند الاعتماد --- */
 window.stBfToggle = () => { const on = $('st-issue-bf').checked, r = $('st-issue-recv'); if (on) { r.dataset.prev = r.value; r.value = 'البوفيه'; r.readOnly = true; } else { r.readOnly = false; if (r.value === 'البوفيه') r.value = r.dataset.prev || ''; } };
-function stBfRecs(rows, no, srcIds) {                          // يطابق الأصناف بالاسم مع أصناف البوفيه
-  const miss = [], recs = [], dt = stDay(new Date());
+function stBfRecs(rows, no, srcIds) {                          // يطابق الأصناف بالاسم، والناقص يتكريّت تلقائي في البوفيه
+  const recs = [], news = [], made = {}, dt = stDay(new Date());
+  let n = (S.bItems || []).reduce((m, x) => { const r = /^BF-(\d+)$/i.exec(String(x.code || '').trim()); return r ? Math.max(m, +r[1]) : m; }, 0);
   rows.forEach((r, i) => {
-    const bi = (S.bItems || []).find(x => stNorm(x.name) === stNorm(r.itemName || r.name));
-    if (!bi) { miss.push(r.itemName || r.name); return; }
+    const nm = r.itemName || r.name, k = stNorm(nm);
+    let bi = (S.bItems || []).find(x => stNorm(x.name) === k) || made[k];
+    if (!bi) { n++; const ref = doc(collection(db, 'buffetItems')); bi = made[k] = { id: ref.id, name: nm, unit: r.unit || '' }; news.push({ ref, data: { name: nm, code: 'BF-' + String(n).padStart(5, '0'), unit: r.unit || '', opening: 0, minQty: 0, reorderQty: 0, fl: { drink: false, coffee: false, milk: false, water: false }, createdAt: Date.now(), src: 'stationery' } }); }
     recs.push({ itemId: bi.id, itemName: bi.name, unit: bi.unit || r.unit || '', qty: Number(r.qty) || 0, date: dt, note: `وارد من الأدوات المكتبية — إيصال ${no}`, src: 'stationery', srcNo: no, srcId: (srcIds || [])[i] || '', createdAt: Date.now(), createdBy: P.uid });
   });
-  return { miss, recs };
+  return { miss: [], recs, news };
 }
-
 /* --- اعتماد العمليات (صرف / وارد) --- */
 const stBadge = x => x.status === 'pending' ? ' <span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] whitespace-nowrap">⏳ بانتظار الاعتماد</span>'
   : x.status === 'rejected' ? ' <span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px] whitespace-nowrap">✖ مرفوض</span>'
@@ -11925,10 +11926,9 @@ window.stApprove = async (col, id, ok) => {
   let bfR = null;
   if (ok && col === 'stationeryIssues' && grp.some(r => r.toBuffet)) {
     bfR = stBfRecs(grp, x.no || '', grp.map(r => r.id));
-    if (bfR.miss.length) return toast('أصناف غير موجودة في مديول البوفيه (ضيفها هناك الأول): ' + bfR.miss.join('، '), 'error');
   }
   const go = async () => {
-    try { const b = writeBatch(db); if (bfR) bfR.recs.forEach(r => b.set(doc(collection(db, 'buffetReceipts')), r)); grp.forEach(r => b.update(doc(db, col, r.id), { status: ok ? 'approved' : 'rejected', approvedBy: P.uid, approvedByName: P.name, approvedAt: Date.now() })); await b.commit(); toast(ok ? `تم الاعتماد (${grp.length} بند)${bfR ? ' وتسجيله وارد في البوفيه' : ''}` : 'تم الرفض', ok ? 'success' : 'info'); }
+    try { const b = writeBatch(db); if (bfR) { bfR.news.forEach(x => b.set(x.ref, x.data)); bfR.recs.forEach(r => b.set(doc(collection(db, 'buffetReceipts')), r)); } grp.forEach(r => b.update(doc(db, col, r.id), { status: ok ? 'approved' : 'rejected', approvedBy: P.uid, approvedByName: P.name, approvedAt: Date.now() })); await b.commit(); toast(ok ? `تم الاعتماد (${grp.length} بند)${bfR ? ' وتسجيله وارد في البوفيه' + (bfR.news.length ? ` (وإنشاء ${bfR.news.length} صنف جديد هناك)` : '') : ''}` : 'تم الرفض', ok ? 'success' : 'info'); }
     catch (err) { toast(errMsg(err), 'error'); }
   };
   ok ? go() : askConfirm('رفض العملية', `رفض ${grp.length > 1 ? grp.length + ' بنود' : 'العملية'} — لن يتأثر الرصيد.`, go);
@@ -12192,10 +12192,10 @@ $('st-issue-form').addEventListener('submit', async e => {
   const lines = ST_CART.map(l => { const it = S.sItems.find(x => x.id === l.id); return { it, qty: l.qty }; });
   const toBf = $('st-issue-bf').checked && recv === 'البوفيه';
   let bfR = null;
-  if (toBf && stApr()) { bfR = stBfRecs(lines.map(l => ({ itemName: l.it.name, unit: l.it.unit, qty: l.qty })), no); if (bfR.miss.length) { btn.disabled = false; btn.innerHTML = label; return toast('أصناف غير موجودة في مديول البوفيه (ضيفها هناك الأول): ' + bfR.miss.join('، '), 'error'); } }
+  if (toBf && stApr()) { bfR = stBfRecs(lines.map(l => ({ itemName: l.it.name, unit: l.it.unit, qty: l.qty })), no); }
   try {
     const b = writeBatch(db);
-    if (bfR) bfR.recs.forEach(r => b.set(doc(collection(db, 'buffetReceipts')), r));
+    if (bfR) { bfR.news.forEach(x => b.set(x.ref, x.data)); bfR.recs.forEach(r => b.set(doc(collection(db, 'buffetReceipts')), r)); }
     lines.forEach(({ it, qty }) => b.set(doc(collection(db, 'stationeryIssues')), { toBuffet: toBf, itemId: it.id, itemName: it.name, unit: it.unit || '', qty, authId: '', authName: recv || '—', recvName: recv, batch, no, note, ts: serverTimestamp(), createdBy: P.uid, createdByName: P.name, ...(stApr() ? { status: 'approved', approvedBy: P.uid, approvedByName: P.name, approvedAt: Date.now() } : { status: 'pending' }) }));
     await b.commit();
     ST_CART = []; renderStCart(); $('st-issue-qty').value = ''; $('st-issue-note').value = ''; $('st-issue-recv').value = ''; $('st-issue-recv').readOnly = false; $('st-issue-bf').checked = false;
