@@ -5547,7 +5547,10 @@ function ocTree(rows,mk,extra){
     if(ok){ const seen=new Set([r.id]); let c=r.parent; while(c){ if(seen.has(c)){ ok=false; break; } seen.add(c); const cr=byId.get(c); c=(cr&&cr.parent&&ids.has(cr.parent))?cr.parent:null; } }
     if(ok) (kids.get(r.parent)||kids.set(r.parent,[]).get(r.parent)).push(r); else roots.push(r); });
   const items=roots.map((r,i)=>({rk:ocRank(r.job),i,html:`<div class="oc-root">${ocNode(r,kids,mk)}</div>`})).concat((extra||[]).map((x,i)=>({rk:x.rk,i:1000+i,html:x.html})));
-  return items.sort((a,b)=>a.rk-b.rk||a.i-b.i).map(x=>x.html).join('');
+  items.sort((a,b)=>a.rk-b.rk||a.i-b.i);
+  if(items.length<2) return items.map(x=>x.html).join('');
+  // وظايف الإدارة الواحدة جنب بعض في صف أفقي متوصّل بخط (بدل ما تترص تحت بعضها)
+  return `<div class="oc-kids" style="align-items:flex-start">${items.map(x=>`<div class="oc-kid">${x.html.replace('<div class="oc-root">','<div class="oc-nw">')}</div>`).join('')}</div>`;
 }
 const OC_FT=(k)=>`<div class="oc-ft"><span><i class="oc-lg"></i>وظيفة قيادية</span>${k==='a'?'<span><i class="oc-lg d"></i>وظيفة خارج الخطة / شاغرة</span>':''}<span style="margin-right:auto">إدارة الموارد البشرية</span></div>`;
 function ocChart(kind,opt){
