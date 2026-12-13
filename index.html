@@ -1973,7 +1973,7 @@ const FirebaseBackend = {
     });
   },
   async login(email,pw){ await this.S.Au.signInWithEmailAndPassword(this.auth,email.trim(),pw); },
-  async logout(){ await this.S.Au.signOut(this.auth); },
+  async logout(){ try{ await fcmUnreg(); }catch(e){} await this.S.Au.signOut(this.auth); },
   async listUsers(){
     const {Fs}=this.S; const s=await Fs.getDocs(Fs.collection(this.db,'users'));
     return s.docs.map(d=>({uid:d.id,...d.data()})).sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email,'ar'));
@@ -9622,9 +9622,22 @@ async function devPoll(){ if(DEV.busy||!devOk()||!dtOn()||!ME||!ME.uid) return; 
     const day=dtDay(); if(dtHour()>=8&&devLS('devDaily_'+uid)!==day){ devLS('devDaily_'+uid,day); const n=tasks.filter(t=>t.rec&&(!t.due||t.due<=day)&&t.lastDone!==day).length; if(n&&!first) await devNotify('📋 مهامك اليومية',`عندك ${n} مهمة النهارده`,'daily'); }
     devLS(K,JSON.stringify([...seen].slice(-400)));
   }catch(e){} DEV.busy=false; }
+/* ---- إشعارات الخلفية (FCM): التطبيق مقفول ---- */
+const FCM_VAPID = 'BDuOq0BM-wC299uxo2Q2fW_4_Pcru5dtODcID9grHXIjoly15r9k_mmv4v9CyByZBN0cAjw30mq7o_100EIrcFc';   // ← حط هنا مفتاح Web Push (VAPID) من Firebase Console > Project settings > Cloud Messaging > Web Push certificates
+async function fcmSync(force){
+  try{
+    if(!FCM_VAPID||BE.mode!=='firebase'||!ME||!ME.uid||!devOk()||!('serviceWorker' in navigator)) return;
+    if(!force&&devLS('fcmUid')===ME.uid&&Date.now()-(+devLS('fcmAt')||0)<3*864e5) return;
+    const M=await import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-messaging.js`); if(!(await M.isSupported())) return;
+    const reg=await navigator.serviceWorker.ready, token=await M.getToken(M.getMessaging(BE.app),{vapidKey:FCM_VAPID,serviceWorkerRegistration:reg}); if(!token) return;
+    const {Fs}=BE.S; await Fs.setDoc(Fs.doc(BE.db,'fcmTokens',token),{uid:ME.uid,token,ua:(navigator.userAgent||'').slice(0,160),at:Date.now()});
+    devLS('fcmTok',token); devLS('fcmUid',ME.uid); devLS('fcmAt',String(Date.now()));
+  }catch(e){ console.warn('fcm',e); }
+}
+async function fcmUnreg(){ try{ const t=devLS('fcmTok'); if(t&&BE.mode==='firebase'){ const {Fs}=BE.S; await Fs.deleteDoc(Fs.doc(BE.db,'fcmTokens',t)); } devLS('fcmUid','');devLS('fcmAt','0'); }catch(e){} }
 function devBell(){ const el=$('dtbell'); if(!el) return; const ok='Notification' in window&&location.protocol==='https:'&&Notification.permission==='default'; el.hidden=!ok;
-  if(ok&&!el.dataset.b){ el.dataset.b=1; el.onclick=async()=>{ try{ const p=await Notification.requestPermission(); if(p==='granted'){ toast('اتفعّلت إشعارات الجهاز ✓'); devNotify('الإشعارات شغّالة','هتوصلك تنبيهات المهام','test'); devPoll(); } }catch(e){} devBell(); }; } }
-function devStart(){ if(DEV.tm) return; DEV.tm=setInterval(devPoll,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) devPoll(); }); devPoll(); }
+  if(ok&&!el.dataset.b){ el.dataset.b=1; el.onclick=async()=>{ try{ const p=await Notification.requestPermission(); if(p==='granted'){ toast('اتفعّلت إشعارات الجهاز ✓'); devNotify('الإشعارات شغّالة','هتوصلك تنبيهات المهام','test'); devPoll(); fcmSync(true); } }catch(e){} devBell(); }; } }
+function devStart(){ fcmSync(); if(DEV.tm) return; DEV.tm=setInterval(devPoll,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) devPoll(); }); devPoll(); }
 function showHome(){
   CUR={mod:null,sub:null}; $('mod').hidden=true; $('adm').hidden=true; $('home').hidden=false; $('subnav').innerHTML=''; $('modTitle').textContent='Careers Hub';
   const apps=HOME_ORDER.filter(k=>MODS[k]&&canMod(k));
