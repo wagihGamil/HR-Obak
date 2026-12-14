@@ -12544,10 +12544,30 @@ function tkDragInit() {
     document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
   });
 }
+/* نافذة اختيار الطباعة: مهامي / موظف / الكل + مفتوحة / منتهية / الكل */
 window.printTasks = function () {
-  renderTasks(); /* يحدّث TK_ROWS بالترتيب الحالي (يدوي أو تلقائي) */
-  const rows = TK_ROWS; if (!rows.length) { toast('لا توجد مهام للطباعة', 'error'); return; }
-  const fl = $('tk-filter'), today = new Date().toLocaleDateString('ar-EG');
+  const old = $('tkp-ov'); if (old) old.remove();
+  const adm = isAdmin(), cur = $('tk-who').value;
+  const ov = document.createElement('div'); ov.id = 'tkp-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl';
+  const sel = 'width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;margin-top:4px;background:#fff';
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:20px;width:100%;max-width:380px;box-shadow:0 20px 50px rgba(0,0,0,.3);font-family:inherit">
+    <div style="font-weight:800;font-size:16px;margin-bottom:12px">🖨️ طباعة المهام</div>
+    ${adm ? `<label style="display:block;font-size:12px;font-weight:700;color:#475569;margin-bottom:10px">مهام مين؟<select id="tkp-who" style="${sel}"><option value="admin">مهامي أنا بس</option><option value="all">كل الموظفين</option>${tkEligibleUsers().map(u => `<option value="${u.id}">موظف: ${esc(u.name)}</option>`).join('')}</select></label>` : ''}
+    <label style="display:block;font-size:12px;font-weight:700;color:#475569;margin-bottom:14px">أي مهام؟<select id="tkp-st" style="${sel}"><option value="open">المفتوحة فقط</option><option value="all">الكل (مفتوحة ومنتهية)</option><option value="done">المنتهية فقط</option></select></label>
+    <div style="display:flex;gap:8px"><button id="tkp-go" type="button" style="flex:1;padding:10px;background:#1e293b;color:#fff;border:0;border-radius:10px;font-weight:700;cursor:pointer">طباعة</button><button id="tkp-x" type="button" style="padding:10px 16px;background:#f1f5f9;border:0;border-radius:10px;font-weight:700;cursor:pointer">إلغاء</button></div></div>`;
+  $('adm').appendChild(ov);                      /* جوه #adm عشان ستايلات Tailwind (important:'#adm') */
+  if (adm) { const w = $('tkp-who'); w.value = [...w.options].some(o => o.value === cur) && cur !== 'all' ? cur : 'admin'; }
+  const close = () => ov.remove(); $('tkp-x').onclick = close; ov.addEventListener('click', e => { if (e.target === ov) close(); });
+  $('tkp-go').onclick = () => { const w = adm ? $('tkp-who').value : 'admin', st = $('tkp-st').value, wl = adm ? $('tkp-who').selectedOptions[0].textContent.replace(/^موظف: /, '') : '', sl = $('tkp-st').selectedOptions[0].textContent; close(); tkPrintRun(w, st, wl, sl); };
+};
+function tkPrintRun(w, stt, wl, sl) {
+  const adm = isAdmin();
+  const whoOk = x => { if (!adm || w === 'all') return true; if (x.kind !== 'task') return w === 'admin'; return w === 'admin' ? (!(x.assignees || []).length || (x.assignees || []).includes(P.uid)) : (x.assignees || []).includes(w); };
+  const rows = tkItems().filter(x => whoOk(x) && (stt === 'all' || (stt === 'open' ? !x.done : x.done)))
+    .sort((a, b) => (a.done - b.done) || (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || ''));
+  if (!rows.length) { toast('لا توجد مهام بالاختيار ده', 'error'); return; }
+  const today = new Date().toLocaleDateString('ar-EG'), ttl = `${adm ? wl + ' — ' : ''}${sl}`;
   const st = x => x.kind === 'req' ? (x.done ? x.status : 'بانتظار الاعتماد') : x.done ? 'منتهية' : x.late ? 'متأخرة' : x.today ? 'اليوم' : 'مفتوحة';
   const src = x => x.kind === 'req' ? 'طلب مشرف' : x.kind === 'gcal' ? 'تقويم جوجل' : (isAdmin() && (x.assignees || []).length ? x.assignees.map(tkUserName).join('، ') : 'مهمة');
   const body = rows.map((x, i) => `<tr class="${x.late && !x.done ? 'late' : ''}"><td>${i + 1}</td><td class="t">${esc(x.title)}${x.notes ? `<div class="n">${esc(x.notes)}</div>` : ''}</td><td>${esc(src(x))}</td><td>${esc(x.due || '-')}${x.time ? ' ' + esc(x.time) : ''}</td><td>${esc(st(x))}</td></tr>`).join('');
@@ -12555,12 +12575,12 @@ window.printTasks = function () {
   .wrap{width:733px}.tp{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1px;border-bottom:2px solid #d71920;padding-bottom:4px;margin-bottom:6px}.tp h1{margin:0;font-size:16px}.tp span{font-size:11px;color:#555}
   table{width:100%;border-collapse:collapse;font-size:11px}th{background:#1f2a44;color:#fff;padding:4px 6px;text-align:right}td{border:1px solid #cbd5e1;padding:3px 6px;vertical-align:top}td.t{font-weight:700}.n{font-weight:400;color:#555;font-size:10px}tr.late td{background:#fdecec}tr{break-inside:avoid}th:first-child,td:first-child{width:26px;text-align:center}`;
   const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:733px;height:1062px;border:0;visibility:hidden';
-  fr.srcdoc = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قائمة المهام</title><style>${css}</style></head><body><div class="wrap" id="w"><div class="tp"><h1>قائمة المهام — ${esc(fl.options[fl.selectedIndex].text)}</h1><span>${rows.length} مهمة — ${today}</span></div><table><thead><tr><th>#</th><th>المهمة</th><th>المسؤول / المصدر</th><th>الاستحقاق</th><th>الحالة</th></tr></thead><tbody>${body}</tbody></table></div></body></html>`;
+  fr.srcdoc = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قائمة المهام</title><style>${css}</style></head><body><div class="wrap" id="w"><div class="tp"><h1>قائمة المهام — ${esc(ttl)}</h1><span>${rows.length} مهمة — ${today}</span></div><table><thead><tr><th>#</th><th>المهمة</th><th>المسؤول / المصدر</th><th>الاستحقاق</th><th>الحالة</th></tr></thead><tbody>${body}</tbody></table></div></body></html>`;
   fr.onload = () => { const d = fr.contentDocument, w = d.getElementById('w'); let s = 1;
     for (let i = 0; i < 8; i++) { w.style.zoom = s; w.style.width = (733 / s) + 'px'; const hh = w.getBoundingClientRect().height; if (hh <= 1050) break; s = Math.max(0.3, s * 1040 / hh); }
     setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('تعذر فتح الطباعة', 'error'); } setTimeout(() => fr.remove(), 60000); }, 300); };
   document.body.appendChild(fr);
-};
+}
 $('tk-search').addEventListener('input', renderTasks); $('tk-who').addEventListener('change', renderTasks);
 window.resetTaskForm = () => { $('tk-form').reset(); $('tk-id').value = ''; if (isAdmin()) renderTkAssignees([]); $('tk-due').value = tkToday(); $('tk-form-title').textContent = 'إضافة مهمة'; };
 window.editTask = id => {
