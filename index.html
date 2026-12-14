@@ -2274,6 +2274,7 @@ const PERM = {
   links:{label:'لينكات هامة',acts:{view:'عرض اللينكات',edit:'إضافة وتعديل وحذف اللينكات'}},
   attend:{label:'الحضور',acts:{view:'تسجيل حضور وانصراف بالوجه (من موبايله)',report:'عرض تقارير حضور كل الموظفين',edit:'الإعدادات: المواقع وبصمات الوجوه وربط المستخدمين'}},
   extlabor:{label:'حساب عمالة خارجية',acts:{view:'دخول المديول وعرض الحسابات',add:'إضافة أيام عمل',edit:'تعديل الأيام + التهيئة (المقاولين واليوميات)',delete:'حذف الأيام'}},
+  memos:{label:'مذكرات داخلية',acts:{view:'عرض وطباعة المذكرات',edit:'تعديل وإعدادات التنبيه'}},
   lockers:{label:'توزيع لوكرات الموظفين',acts:{view:'عرض التوزيع وطباعته',edit:'رفع بيانات الموظفين وتعديل الفئات وعدد اللوكرات'}},
   hrcost:{label:'تكاليف الموارد البشرية',acts:{view:'عرض الداش بورد والتقارير',edit:'رفع نطاق الرواتب وتغيير أساس الحساب'}},
   salsurvey:{label:'Salaries Survey (استبيان الرواتب)',acts:{view:'عرض لوحة التحليل وتحليل الوظائف',import:'استيراد ردود Google Forms من Excel',edit:'مراجعة البيانات وتصحيح الرواتب والإعدادات',delete:'حذف بيانات الاستبيان'}},
@@ -2316,6 +2317,7 @@ const ICONS={
   links:'<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   payrev:'<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg>',
   attend:'<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/></svg>',
+  memos:'<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg>',
   lockers:'<svg viewBox="0 0 24 24"><rect x="4" y="3" width="7" height="18" rx="1"/><rect x="13" y="3" width="7" height="18" rx="1"/><path d="M7.5 10v2M16.5 10v2"/></svg>',
   hrcost:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/><circle cx="19" cy="6" r="2.5"/></svg>',
   salsurvey:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
@@ -2341,6 +2343,7 @@ const MODS={
   links:{title:'لينكات هامة',color:'linear-gradient(135deg,#1aa39a,#0b6b65)',subs:null},
   attend:{title:'الحضور',color:'linear-gradient(135deg,#1d7a4b,#0f4d2f)',subs:null},
   extlabor:{title:'حساب عمالة خارجية',color:'linear-gradient(135deg,#8a6d3b,#5a4220)',subs:null},
+  memos:{title:'مذكرات داخلية',color:'linear-gradient(135deg,#b45309,#78350f)',subs:null},
   lockers:{title:'توزيع لوكرات الموظفين',color:'linear-gradient(135deg,#475569,#1e293b)',subs:null},
   hrcost:{title:'تكاليف الموارد البشرية',color:'linear-gradient(135deg,#b45309,#7c2d12)',subs:[['dash','الداش بورد','view'],['ranges','نطاق الرواتب','view'],['shift','تكلفة الورديات','view'],['ctc','مؤشرات CTC','view']]},
   salsurvey:{title:'Salaries Survey',color:'linear-gradient(135deg,#0f766e,#134e4a)',subs:null},
@@ -9233,6 +9236,47 @@ function lkrGroups(){ const all=lkrOrder(), has=all.some(r=>r.g), out=[]; let un
   for(const g of ['m','f']){ const E=all.filter(r=>(r.g||'m')===g); if(!E.length) continue; const c=LKR.G[g], N=c.total, H=Math.ceil(N/2); out.push({g,name:has?LKR_GN[g]:'',E,n:E.length,N,H,s:c.start,over:E.length>H}); }
   if(has) unk=all.filter(r=>!r.g).length; return {gs:out,unk,has}; }
 const lkrP=(G,k)=>G.s+k-1, lkrW=(G,k)=>G.s+G.H+k-1;
+/* ===== مذكرات داخلية ===== */
+const MEMO_MO=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function memoTaf(n){ n=Math.floor(Number(n)||0); if(n<=0) return 'صفر'; const O=['','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة','عشرة','أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'],T=['','','عشرون','ثلاثون','أربعون','خمسون','ستون','سبعون','ثمانون','تسعون'],H=['','مائة','مائتان','ثلاثمائة','أربعمائة','خمسمائة','ستمائة','سبعمائة','ثمانمائة','تسعمائة'];
+  const b=x=>{ const p=[],h=Math.floor(x/100),r=x%100; if(h) p.push(H[h]); if(r){ if(r<20) p.push(O[r]); else{ const u=r%10; p.push(u?O[u]+' و'+T[Math.floor(r/10)]:T[Math.floor(r/10)]); } } return p.join(' و'); };
+  const parts=[], m=Math.floor(n/1e6), th=Math.floor(n%1e6/1000), r=n%1000;
+  if(m) parts.push(m===1?'مليون':m===2?'مليونان':m<=10?b(m)+' ملايين':b(m)+(m%100?' مليونًا':' مليون'));
+  if(th) parts.push(th===1?'ألف':th===2?'ألفان':th<=10?b(th)+' آلاف':b(th)+(th%100?' ألفًا':' ألف'));
+  if(r) parts.push(b(r)); return parts.join(' و'); }
+const MEMO={cfg:{uid:'',day:29,last:''},f:{}};
+const memoCairo=()=>{ const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(new Date()).reduce((a,x)=>(a[x.type]=x.value,a),{}); return {d:+p.day,m:+p.month,y:+p.year,s:`${p.day}/${p.month}/${p.year}`}; };
+function memoBody(f){ const amt=Number(f.amt)||0, num=amt.toLocaleString('en-US'), w=memoTaf(amt);
+  return {to:'السيد الأستاذ/ نائب المدير العام', hi:'تحية طيبة وبعد،،،',
+   subj:`طلب اعتماد صرف علاوة للسيد/ ${f.name||'………'} – ${f.job||'………'}`,
+   p1:`نرجو من سيادتكم التكرم بالموافقة على اعتماد صرف علاوة للسيد/ ${f.name||'………'}، الذي يشغل وظيفة ${f.job||'………'}، وذلك عن شهر ${MEMO_MO[(+f.mo||1)-1]} ${f.yr}، بقيمة ${num} جنيه (فقط ${w} جنيه لا غير).`,
+   p2:f.why||'', end:'وتفضلوا بقبول فائق الاحترام والتقدير،،،', from:'إدارة الموارد البشرية'}; }
+function memoHtml(f){ const b=memoBody(f), dt=memoCairo().s;
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مذكرة داخلية</title><style>@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:14pt;line-height:2;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:1.2mm solid #d71920;padding-bottom:3mm}.top img{height:17mm;max-width:100%}.top .l{justify-self:start}.top .r{justify-self:end}.top h1{margin:0;font-size:22pt;text-align:center}.bar{height:.8mm;background:#c9a227;margin:1mm 0 6mm}.dt{text-align:left;font-weight:700;margin-bottom:6mm}.to{font-weight:800}.sj{font-weight:800;margin:5mm 0}p{margin:3mm 0;text-align:justify}.sg{margin-top:14mm;text-align:left;padding-left:14mm;font-weight:800}</style></head><body><div class="top"><img class="r" src="${OBAK}" alt=""><h1>مذكرة داخلية</h1><img class="l" src="${TOL}" alt=""></div><div class="bar"></div>
+<div class="dt">التاريخ: ${dt}</div><div class="to">${esc(b.to)}</div><div>${esc(b.hi)}</div><div class="sj">الموضوع: ${esc(b.subj)}</div><p>${esc(b.p1)}</p>${b.p2?`<p>${esc(b.p2)}</p>`:''}<p style="text-align:center;margin-top:8mm">${esc(b.end)}</p><div class="sg">${esc(b.from)}</div></body></html>`; }
+function memoPrint(){ memoRead(); const fr=document.createElement('iframe'); fr.style.cssText='position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0;visibility:hidden'; fr.srcdoc=memoHtml(MEMO.f);
+  fr.onload=()=>setTimeout(()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ toast('تعذر فتح الطباعة',true); } setTimeout(()=>fr.remove(),60000); },400); document.body.appendChild(fr); }
+function memoRead(){ const g=i=>($(i)||{}).value; MEMO.f={name:(g('mm_name')||'').trim(),job:(g('mm_job')||'').trim(),mo:g('mm_mo'),yr:g('mm_yr'),amt:g('mm_amt'),why:(g('mm_why')||'').trim()}; }
+function memoPrev(){ memoRead(); const b=memoBody(MEMO.f); $('mm_pv').innerHTML=`<div class="muted" style="font-size:12px;margin-bottom:6px">التاريخ (تلقائي يوم الطباعة): ${memoCairo().s}</div><div style="font-weight:800">${esc(b.to)}</div><div>${esc(b.hi)}</div><div style="font-weight:800;margin:8px 0">الموضوع: ${esc(b.subj)}</div><p>${esc(b.p1)}</p><p>${esc(b.p2)}</p><p style="text-align:center">${esc(b.end)}</p><div style="font-weight:800">${esc(b.from)}</div>`; }
+async function memoLoad(){ try{ const L=await BE.rcList('memos'); const c=L.find(x=>x.id==='cfg'); if(c) MEMO.cfg={uid:c.uid||'',day:+c.day||29,last:c.last||''}; }catch(e){} }
+async function mountMemos(){ setLayout({view:true}); $('view').innerHTML='<div class="card muted">جارٍ التحميل…</div>'; await memoLoad(); const ed=can('memos','edit'), c=memoCairo(); let users=[]; if(ed){ try{ users=await BE.listUsers(); }catch(e){} }
+  const mo=MEMO_MO.map((n,i)=>`<option value="${i+1}"${i+1===c.m?' selected':''}>${n}</option>`).join('');
+  $('view').innerHTML=`<div class="card"><h2 style="margin:0 0 4px">مذكرات داخلية</h2><div class="muted" style="margin-bottom:10px">اختر المذكرة واملأ البيانات ثم اطبع — التاريخ بيتحط تلقائي بتاريخ يوم الطباعة.</div>
+  <label>نوع المذكرة <select id="mm_t"><option>طلب اعتماد صرف علاوة</option></select></label>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0"><label>اسم الموظف<input id="mm_name" placeholder="إبراهيم سعيد أحمد" value="إبراهيم سعيد أحمد"></label><label>الوظيفة<input id="mm_job" value="مشرف الحي"></label><label>الشهر<select id="mm_mo">${mo}</select></label><label>السنة<input id="mm_yr" type="number" value="${c.y}"></label><label>المبلغ (جنيه)<input id="mm_amt" type="number" min="0" value="2000"></label></div>
+  <label>سبب العلاوة (فقرة ثانية — قابلة للتعديل)<textarea id="mm_why" rows="2" style="width:100%">وذلك تقديرًا لما يبذله من جهود في أداء مهام عمله، وحرصًا على تحفيزه وتقديرًا لمجهوداته المبذولة خلال الفترة الماضية.</textarea></label>
+  <div style="margin:10px 0"><button class="btn" id="mm_pr" type="button">🖨️ طباعة المذكرة بلوجو الشركة والمجموعة</button></div>
+  <div id="mm_pv" style="border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff;line-height:1.9"></div></div>
+  ${ed?`<div class="card" style="margin-top:12px"><h3 style="margin:0 0 6px">تنبيه شهري</h3><div class="muted" style="margin-bottom:8px">يظهر تنبيه تلقائي في الصفحة الرئيسية للمستخدم المحدد يوم كذا من كل شهر (وبيفضل لحد ما يتقفل أو تتم الطباعة).</div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><label>المستخدم<select id="mm_u"><option value="">— بدون تنبيه —</option>${users.map(u=>`<option value="${esc(u.uid)}"${u.uid===MEMO.cfg.uid?' selected':''}>${esc(u.name||u.email)}</option>`).join('')}</select></label><label>يوم الشهر<input id="mm_d" type="number" min="1" max="28" style="width:80px" value="${Math.min(MEMO.cfg.day,31)}"></label><button class="btn" id="mm_sv" type="button">حفظ التنبيه</button></div></div>`:''}`;
+  ['mm_name','mm_job','mm_mo','mm_yr','mm_amt','mm_why'].forEach(i=>$(i).oninput=memoPrev); $('mm_pr').onclick=()=>{ memoPrint(); memoMark(); }; memoPrev();
+  if($('mm_sv')) $('mm_sv').onclick=async()=>{ try{ MEMO.cfg={uid:$('mm_u').value,day:Math.max(1,Math.min(31,+$('mm_d').value||29)),last:''}; await BE.rcSet('memos','cfg',MEMO.cfg); toast('اتحفظ التنبيه ✓'); }catch(e){ toast(authMsg(e),true); } }; }
+async function memoMark(){ const c=memoCairo(); if(MEMO.cfg.uid&&ME&&MEMO.cfg.uid===ME.uid){ MEMO.cfg.last=c.y+'-'+c.m; try{ await BE.rcSet('memos','cfg',MEMO.cfg); }catch(e){} } }
+async function memoRemind(){ try{ if(!ME||!can('memos','view')) return; await memoLoad(); const k=MEMO.cfg, c=memoCairo(); if(!k.uid||k.uid!==ME.uid||c.d<k.day||k.last===c.y+'-'+c.m) return; const h=$('home'); if(!h||h.hidden||$('memoBn')) return;
+  const bn=document.createElement('div'); bn.id='memoBn'; bn.style.cssText='margin:10px auto;max-width:900px;padding:12px 14px;border:1px solid #c9a227;background:#fff8e1;border-radius:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-weight:700'; bn.innerHTML=`<span>📝 تنبيه: مذكرة طلب اعتماد العلاوة الشهرية مستحقة (يوم ${k.day}).</span><span><a class="btn" href="#/memos">فتح المذكرة</a> <button class="btn" type="button" id="memoX">إخفاء</button></span>`; h.prepend(bn);
+  $('memoX').onclick=async()=>{ bn.remove(); await memoMark(); };
+  const nk='memoN'+c.y+'-'+c.m; try{ if(!localStorage.getItem(nk)){ localStorage.setItem(nk,'1'); devNotify('مذكرة العلاوة الشهرية','مستحقة اليوم — افتح مذكرات داخلية','memo'); } }catch(e){}
+ }catch(e){ console.warn('memo',e); } }
+
 async function mountLockers(){ setLayout({view:true}); $('view').innerHTML='<div class="card muted">جارٍ التحميل…</div>'; try{ await lkrLoad(); }catch(e){ $('view').innerHTML=`<div class="card" style="color:#c62828">${esc(authMsg(e))}</div>`; return; } lkrRender(true); }
 const lkrCss=`<style>#lkx .lkh{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;margin-bottom:6px}#lkx h2{margin:0}#lkx .sub{color:#667085;font-size:13px}#lkx details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;background:#f8fafc}#lkx summary{cursor:pointer;font-weight:800}#lkx .trow{display:grid;grid-template-columns:1fr 2fr auto auto auto;gap:6px;margin:6px 0}#lkx input,#lkx select{font:inherit;font-size:13px;padding:6px 8px;border:1.5px solid #c3c6cf;border-radius:6px;background:#fff;min-width:0;box-sizing:border-box}#lkx .opts{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:8px}#lkx .opts label{display:flex;gap:6px;align-items:center;font-size:13px}
 #lkx .lkm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}@media(max-width:900px){#lkx .lkm{grid-template-columns:1fr}}#lkx .tw{max-height:76vh;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:8px}#lkx table{width:100%;border-collapse:collapse;font-size:13px}#lkx th{position:sticky;top:0;background:#1e3a5f;color:#fff;text-align:right;padding:7px;z-index:1}#lkx td{padding:6px 7px;border-bottom:1px solid var(--line)}#lkx tr.g td{background:#eef2f7;font-weight:800;color:var(--navy)}#lkx tr.gh td{background:#1e3a5f;color:#fff;font-weight:800;font-size:14px}#lkx tr.e{cursor:pointer}#lkx tr.e:hover td{background:#eaf3ff}#lkx tr.e.on td{background:#ffe9d6}
@@ -9581,7 +9625,7 @@ function hcPrint(){ const x=HC.last; if(!x) return; const {ms,PL,A}=x, R=HC.rep,
   kpPrintDoc('تكاليف الموارد البشرية',b); }
 
 
-const HOME_ORDER=['hiring','recruiting','kpis','custody','lockers','salsurvey','insurance','resign','housing','cars','tasks','forms','links','payrev','payroll','attend','extlabor','hrcost','orgchart','idcard','users','buffet','stationery'];
+const HOME_ORDER=['hiring','recruiting','kpis','custody','lockers','memos','salsurvey','insurance','resign','housing','cars','tasks','forms','links','payrev','payroll','attend','extlabor','hrcost','orgchart','idcard','users','buffet','stationery'];
 const DT={items:[],tm:null,day:''};
 const dtDay=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 const dtHour=()=>parseInt(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',hour12:false}).format(new Date()),10)%24;
@@ -9646,7 +9690,7 @@ function showHome(){
   const apps=HOME_ORDER.filter(k=>MODS[k]&&canMod(k));
   const tile=m=>`<a class="app" href="#/${m}" tabindex="0"><div class="ic" style="background:${MODS[m].color}">${ICONS[m]}</div>${MODS[m].title}</a>`;
   $('home').innerHTML=apps.length?`<div class="hgroup"><div class="hrow">${apps.map(tile).join('')}${pwaStandalone()?'':'<a class="app" id="pwaTile" tabindex="0" style="cursor:pointer"><div class="ic" style="background:#0f766e"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/></svg></div>تنزيل التطبيق</a>'}</div></div><div class="dtcol"><button type="button" id="dtbell" hidden>🔔 فعّل إشعارات الجهاز للمهام</button><div class="dtw dtn" id="dtn" hidden></div><div class="dtw" id="dtw" hidden></div></div>`:'<div id="homeEmpty">مفيش مديولات متاحة لحسابك. كلّم مسؤول النظام.</div>';
-  if(apps.length) dtStart();
+  if(apps.length){ dtStart(); memoRemind(); }
 }
 function openModule(m,sub){
   if(!MODS[m]||!canMod(m)){ location.hash='#/'; return; }
@@ -9658,7 +9702,7 @@ function openModule(m,sub){
   $('adm').hidden=true; $('mod').hidden=false;
   const subs=MODS[m].subs?MODS[m].subs.filter(s=>can(m,s[2])):[];
   $('subnav').innerHTML=subs.map(s=>`<a data-sub="${s[0]}" href="#/${m}/${s[0]}">${s[1]}</a>`).join('');
-  if(m==='hiring') mountHiring(); else if(m==='resign') mountResign(); else if(m==='insurance') mountInsurance(sub); else if(m==='users') mountUsers(); else if(m==='forms') mountForms(); else if(m==='links') mountLinks(); else if(m==='payrev') mountPayRev(sub); else if(m==='extlabor') mountExtLabor(); else if(m==='payroll') mountPayroll(); else if(m==='recruiting') mountRecruiting(); else if(m==='kpis') mountKpis(); else if(m==='custody') mountCustody(); else if(m==='salsurvey') mountSalSurvey(); else if(m==='lockers') mountLockers(); else if(m==='hrcost') mountHrCost(sub); else if(m==='attend') mountAttend(); else if(m==='orgchart') mountOrg(); else if(m==='idcard') mountID();
+  if(m==='hiring') mountHiring(); else if(m==='resign') mountResign(); else if(m==='memos') mountMemos(); else if(m==='insurance') mountInsurance(sub); else if(m==='users') mountUsers(); else if(m==='forms') mountForms(); else if(m==='links') mountLinks(); else if(m==='payrev') mountPayRev(sub); else if(m==='extlabor') mountExtLabor(); else if(m==='payroll') mountPayroll(); else if(m==='recruiting') mountRecruiting(); else if(m==='kpis') mountKpis(); else if(m==='custody') mountCustody(); else if(m==='salsurvey') mountSalSurvey(); else if(m==='lockers') mountLockers(); else if(m==='hrcost') mountHrCost(sub); else if(m==='attend') mountAttend(); else if(m==='orgchart') mountOrg(); else if(m==='idcard') mountID();
   window.scrollTo(0,0);
 }
 function route(){
