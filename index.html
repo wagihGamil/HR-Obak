@@ -3220,11 +3220,14 @@ const WF_CSS=`.wfp{width:210mm;height:296mm;background:#fff;position:relative;ov
 .wfp .wtb td .wi,.wfp .wtb td .wv{border-bottom:0;background:transparent;width:100%}.wfp .wtb .wi:focus{background:#e3ecff}.wfp .wtb td.ft{white-space:nowrap;text-align:center;font-size:9pt}.wfp .wtb td.ft .wi,.wfp .wtb td.ft .wv{width:19mm}
 .wfp .wtb.v td{height:6.4mm;font-size:10pt}.wfp .wtb.ex td{height:6.6mm;font-size:10pt}.wfp .wtb.ex td.hd{background:#f0f0f0;font-weight:800;width:55%}.wfp .wtb.ex .wi[readonly]{background:transparent}
 .wfp .wck{width:4.5mm;height:4.5mm;margin:0;accent-color:#000}
-.wfp .cbx{display:inline-block;width:4.5mm;height:4.5mm;border:.3mm solid #000;line-height:4.2mm;text-align:center;font-size:10pt;vertical-align:middle}`;
+.wfp .cbx{display:inline-block;width:4.5mm;height:4.5mm;border:.3mm solid #000;line-height:4.2mm;text-align:center;font-size:10pt;vertical-align:middle}
+.wfp .mhd{display:grid;grid-template-columns:34mm 1fr 34mm;align-items:center;gap:4mm;padding-bottom:3mm;border-bottom:.4mm solid #d71920}.wfp .mhd img{height:16mm;max-width:100%}.wfp .mhd .r{justify-self:end}.wfp .mhd .l{justify-self:start}.wfp .mhd .c{text-align:center;line-height:1.5}.wfp .mhd .c b{font-size:15pt;display:block}.wfp .mhd .c small{color:#555;font-size:10.5pt}
+.wfp .mtt{text-align:center;font-weight:800;font-size:17pt;margin:5mm 0 4mm}.wfp .mtt span{border-bottom:.5mm solid #000;padding:0 3mm 1mm}
+.wfp .wtb td.k{background:#ececf1;font-weight:800;text-align:center;width:16%}.wfp .mbx{border:.3mm solid #000;padding:5mm 6mm;margin-top:4mm}.wfp .mbx .wp{line-height:2.1;margin:2mm 0}.wfp .wtb.mt2 td{height:9.5mm}.wfp .wtb tfoot td{background:#f7f7f9}`;
 function wfCss(){ if($('wfcss')) return; const st=document.createElement('style'); st.id='wfcss'; st.textContent=WF_CSS+`.wfbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.wfgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:12px}.wfc{border:1.5px solid var(--line);border-radius:12px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:8px}.wfc b{font-size:15px;color:var(--navy)}.wfc .d{font-size:12.5px;color:#667085;flex:1}.wfwrap{position:relative;margin:0 auto;box-shadow:0 2px 12px rgba(0,0,0,.25)}.wfwrap .wfp{position:absolute;left:0;top:0;transform-origin:top left}.wftabs{display:flex;gap:6px;margin-bottom:12px}.wftabs button{padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font:inherit;font-weight:700;cursor:pointer}.wftabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}`; document.head.appendChild(st); }
 function wfTabs(){ return wfAllowed()?`<div class="wftabs"><button type="button" data-wft="print" class="${WF.tab!=='links'?'on':''}">🖨 نماذج للطباعة</button><button type="button" data-wft="links" class="${WF.tab==='links'?'on':''}">🔗 نماذج جوجل</button></div>`:''; }
 const wfDef=id=>WF_FORMS.find(f=>f.id===id);
-function wfRender(){ wfCss(); const f=WF.cur&&wfDef(WF.cur); if(f){ wfEdit(f); return; }
+function wfRender(){ if(CUR.mod==='memos'){ memoRender(); return; } wfCss(); const f=WF.cur&&wfDef(WF.cur); if(f){ wfEdit(f); return; }
   $('view').innerHTML=`<div class="card">${wfTabs()}<div class="tb"><h2 style="margin:0">نماذج العمل</h2></div><div class="muted" style="font-size:13px;margin-top:4px">اختار النموذج، املأ البيانات، وبعدين اضغط «طباعة / حفظ PDF».</div><div class="wfgrid">${WF_FORMS.filter(f=>!f.hide).map(f=>`<div class="wfc"><b>${esc(f.title)}</b><div class="d">${esc(f.desc)}</div><button class="btn pri" type="button" data-wfo="${f.id}">تعبئة وطباعة</button></div>`).join('')}</div></div>`; }
 function wfFit(){ const f=wfDef(WF.cur); if(!f) return; const pw=(f.land?297:210)*3.7795, ph=(f.land?209:296)*3.7795, av=Math.max(300,($('view').clientWidth||window.innerWidth)-40), s=Math.min(1,av/pw); document.querySelectorAll('.wfwrap').forEach(w=>{ const p=w.querySelector('.wfp'); w.style.width=(pw*s)+'px'; w.style.height=(ph*s)+'px'; p.style.transform=`scale(${s})`; }); }
 /* ---- ربط النماذج بأسماء الموظفين (من مديول الـ ID) ---- */
@@ -3238,7 +3241,7 @@ function wfEmpFill(f,e){ const m=WF_EMP[f.id]||{}, V=WF.vals[f.id], p=$('wfarea'
   Object.keys(m).forEach(pr=>{ const v=e[pr]; if(!v) return; const k=m[pr]; V[k]=String(v); const el=p.querySelector(`[data-k="${k}"]`); if(el){ el.value=String(v); c++; } });
   if(f.id==='receipt'&&e.n){ V.rcv=e.n; const x=p.querySelector('[data-k="rcv"]'); if(x) x.value=e.n; if(e.nid){ V.nid2=String(e.nid); const y=p.querySelector('[data-k="nid2"]'); if(y) y.value=String(e.nid); } }
   if(f.calc){ const r=f.calc(p); if(r){ V.tot=r.tot; V.rem=r.rem; } } wfFit(); return c; }
-async function wfEmpInit(f){ const bar=$('wf_pickbar'); if(!bar) return; const L=await wfEmpsLoad(); if(!$('wf_pickbar')) return;
+async function wfEmpInit(f){ const bar=$('wf_pickbar'); if(!bar) return; if(f.id==='memotr'){ bar.remove(); return; } const L=await wfEmpsLoad(); if(!$('wf_pickbar')) return;
   if(!L){ bar.innerHTML='<span class="muted" style="font-size:12.5px">ملء البيانات تلقائي من الموظفين مش متاح (مفيش صلاحية أو مفيش بيانات موظفين في مديول الـ ID).</span>'; return; }
   bar.innerHTML=`<b style="font-size:13px">👤 اختار موظف:</b><input id="wf_pick" list="wf_emps" placeholder="اكتب جزء من الاسم أو الكود…" autocomplete="off" style="min-width:260px"><datalist id="wf_emps">${L.map(e=>`<option value="${esc(wfEmpLab(e))}">${esc((e.j||'')+(e.d?' — '+e.d:''))}</option>`).join('')}</datalist><span id="wf_pm" class="muted" style="font-size:12.5px"></span>`;
   const pk=$('wf_pick'); pk.onchange=()=>{ const e=L.find(x=>wfEmpLab(x)===pk.value.trim())||L.filter(x=>String(x.n).includes(pk.value.trim())||String(x.code||'')===pk.value.trim()).slice(0,2).reduce((a,x,i,ar)=>ar.length===1?x:null,null); const m=$('wf_pm'); if(!e){ m.textContent=pk.value.trim()?'مفيش موظف بالاسم ده — اختار من القايمة':''; return; } const c=wfEmpFill(f,e); m.textContent=c?(f.id==='overtime'?`✔ اتضاف «${e.n}» في أول صف فاضي`:`✔ اتملى ${c} حقل من بيانات «${e.n}» — راجعها قبل الطباعة`):'الموظف ده ملوش بيانات تتملي في النموذج ده'; };
@@ -3267,7 +3270,7 @@ function wfClick(t){ if(CUR.mod!=='forms') return false;
   if(t.closest('[data-wfclr]')){ if(confirm('مسح كل الحقول؟')){ const f=wfDef(WF.cur); WF.vals[f.id]=f.init(); wfEdit(f); } return true; }
   if(t.closest('[data-wfprint]')){ wfPrint(); return true; }
   return false; }
-window.addEventListener('resize',()=>{ if((CUR.mod==='forms'||CUR.mod==='custody')&&WF.cur) wfFit(); });
+window.addEventListener('resize',()=>{ if((CUR.mod==='forms'||CUR.mod==='custody'||CUR.mod==='memos')&&WF.cur) wfFit(); });
 async function mountForms(){
   setLayout({view:true}); $('view').innerHTML='<div class="card muted">جارٍ التحميل…</div>';
   try{ WFORMS=await BE.listForms(); }catch(e){ $('view').innerHTML=`<div class="card bad">${esc(authMsg(e))}</div>`; return; }
@@ -9247,59 +9250,83 @@ function memoTaf(n){ n=Math.floor(Number(n)||0); if(n<=0) return 'صفر'; const
   if(r) parts.push(b(r)); return parts.join(' و'); }
 const MEMO={cfg:{uid:'',day:29,last:''},f:{}};
 const memoCairo=()=>{ const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(new Date()).reduce((a,x)=>(a[x.type]=x.value,a),{}); return {d:+p.day,m:+p.month,y:+p.year,s:`${p.day}/${p.month}/${p.year}`}; };
-function memoBody(f){ const amt=Number(f.amt)||0, num=amt.toLocaleString('en-US'), w=memoTaf(amt);
-  return {to:'السيد الأستاذ/ نائب المدير العام', hi:'تحية طيبة وبعد،،،',
-   subj:`طلب اعتماد صرف علاوة للسيد/ ${f.name||'………'} – ${f.job||'………'}`,
-   p1:`نرجو من سيادتكم التكرم بالموافقة على اعتماد صرف علاوة للسيد/ ${f.name||'………'}، الذي يشغل وظيفة ${f.job||'………'}، وذلك عن شهر ${MEMO_MO[(+f.mo||1)-1]} ${f.yr}، بقيمة ${num} جنيه (فقط ${w} جنيه لا غير).`,
-   p2:f.why||'', end:'وتفضلوا بقبول فائق الاحترام والتقدير،،،', from:'إدارة الموارد البشرية'}; }
-function memoTr(f){ const L=(f.legs||[]).filter(l=>l.from||l.to||l.val), perWay=L.reduce((a,l)=>a+(+l.val||0),0), perDay=perWay*(f.rt?2:1), days=+f.days||0, tot=perDay*days, n=x=>(Math.round(x*100)/100).toLocaleString('en-US');
-  return {L,perWay,perDay,days,tot,n}; }
-function memoInner(f){ const dt=memoCairo().s;
-  const info=rows=>`<table class="it">${rows.map(r=>`<tr>${r.map(c=>`<td class="k">${c[0]}</td><td class="v"${c[2]?` colspan="${c[2]}"`:''}>${c[1]}</td>`).join('')}</tr>`).join('')}</table>`;
-  const sig=(a,b)=>`<table class="sg2"><tr><th>${a}</th><th>${b}</th></tr><tr><td></td><td></td></tr></table>`;
-  if(f.t==='tr'){ const T=memoTr(f), who=esc(f.name||'………'), mo=esc(MEMO_MO[(+f.mo||1)-1]+' '+f.yr);
-    const rows=T.L.map((l,i)=>`<tr><td class="c">${i+1}</td><td>${esc(l.from||'—')}</td><td>${esc(l.to||'—')}</td><td class="c">${T.n(+l.val||0)}</td></tr>`).join('');
-    return info([[['التاريخ',dt],['الشهر',mo]],[['اسم الموظف',who],['الوظيفة',esc(f.job||'—')]],[['الموضوع','طلب اعتماد صرف بدل مواصلات',3]].map(x=>x)])
-    .replace('<td class="k">الموضوع</td>','<td class="k">الموضوع</td>')
-    +`<div class="bx"><div class="to">السيد الأستاذ/ نائب المدير العام</div><div>تحية طيبة وبعد،،،</div>
-<p>نرجو من سيادتكم التكرم بالموافقة على صرف بدل مواصلات للسيد/ ${who}${f.job?`، الذي يشغل وظيفة ${esc(f.job)}`:''}، وذلك عن شهر ${mo}، عن عدد ${T.days} يوم حضور، وفقًا لخط الانتقال التالي حتى المصنع:</p>
-<table class="mt"><thead><tr><th style="width:12mm">م</th><th>من محطة</th><th>إلى محطة</th><th style="width:32mm">القيمة (جنيه)</th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="c">—</td></tr>'}</tbody>
-<tfoot><tr><td colspan="3">إجمالي قيمة الانتقال ${f.rt?'(اتجاه واحد)':'في اليوم'}</td><td class="c">${T.n(T.perWay)}</td></tr>${f.rt?`<tr><td colspan="3">إجمالي قيمة الانتقال في اليوم (ذهاب وإياب)</td><td class="c">${T.n(T.perDay)}</td></tr>`:''}<tr><td colspan="3">عدد أيام الحضور</td><td class="c">${T.days}</td></tr><tr class="tt"><td colspan="3">إجمالي بدل المواصلات المستحق (${T.n(T.perDay)} × ${T.days})</td><td class="c">${T.n(T.tot)}</td></tr></tfoot></table>
-<p>أي ما قيمته (فقط ${esc(memoTaf(T.tot))} جنيه لا غير).</p><p class="ed">وتفضلوا بقبول فائق الاحترام والتقدير،،،</p></div>`+sig('إدارة الموارد البشرية','اعتماد نائب المدير العام'); }
-  const b=memoBody(f);
-  return info([[['التاريخ',dt],['الموظف',esc(f.name||'………')]],[['الموضوع',esc(b.subj),3]]])
-   +`<div class="bx"><div class="to">${esc(b.to)}</div><div>${esc(b.hi)}</div><p>${esc(b.p1)}</p>${b.p2?`<p>${esc(b.p2)}</p>`:''}<p class="ed">${esc(b.end)}</p></div>`+sig(esc(b.from),'اعتماد نائب المدير العام'); }
-function memoHtml(f){
-  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مذكرة داخلية</title><style>@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:12.5pt;line-height:1.9;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.hd{display:grid;grid-template-columns:34mm 1fr 34mm;align-items:center;gap:4mm;padding-bottom:3mm;border-bottom:.4mm solid #d71920}.hd img{height:16mm;max-width:100%}.hd .r{justify-self:end}.hd .l{justify-self:start}.hd .c{text-align:center;line-height:1.5}.hd .c b{font-size:15pt}.hd .c small{display:block;color:#555;font-size:10.5pt}
-h1{text-align:center;font-size:17pt;margin:6mm 0 5mm}h1 span{border-bottom:.5mm solid #111;padding:0 3mm 1mm}
-table{width:100%;border-collapse:collapse}.it{margin-bottom:5mm;font-size:11.5pt;line-height:1.6}.it td{border:.3mm solid #222;padding:1.6mm 3mm}.it td.k{background:#ececf1;font-weight:800;width:24%;text-align:center}.it td.v{width:26%}.it td.v[colspan]{width:auto}
-.bx{border:.3mm solid #222;padding:6mm 7mm;min-height:75mm}.bx p{margin:3mm 0;text-align:justify}.to{font-weight:800}.ed{text-align:center;margin-top:8mm!important}
-table.mt{font-size:11pt;line-height:1.6;margin:3mm 0}table.mt th,table.mt td{border:.3mm solid #222;padding:1.3mm 2.5mm}table.mt th{background:#ececf1}.c{text-align:center}table.mt tfoot td{background:#f7f7f9;font-weight:700}table.mt tr.tt td{background:#ececf1;font-weight:800}
-.sg2{margin-top:6mm;font-size:11.5pt;text-align:center}.sg2 th{background:#ececf1;border:.3mm solid #222;padding:1.6mm}.sg2 td{border:.3mm solid #222;height:24mm}tr{break-inside:avoid}</style></head><body>
-<div class="hd"><img class="r" src="${OBAK}" alt=""><div class="c"><b>شركة أوباك للصناعات الغذائية</b><small>إدارة الموارد البشرية — قسم شؤون العاملين</small></div><img class="l" src="${TOL}" alt=""></div><h1><span>مذكرة داخلية</span></h1>${memoInner(f)}</body></html>`; }
-function memoPrint(){ memoRead(); const fr=document.createElement('iframe'); fr.style.cssText='position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0;visibility:hidden'; fr.srcdoc=memoHtml(MEMO.f);
-  fr.onload=()=>setTimeout(()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ toast('تعذر فتح الطباعة',true); } setTimeout(()=>fr.remove(),60000); },400); document.body.appendChild(fr); }
-function memoRead(){ const g=i=>($(i)||{}).value; const legs=[...document.querySelectorAll('#mm_legs .lg')].map(r=>({from:r.querySelector('.f').value.trim(),to:r.querySelector('.t').value.trim(),val:r.querySelector('.v').value}));
-  MEMO.f={t:g('mm_t')||'bonus',name:(g(($('mm_t')||{}).value==='tr'?'mm_name2':'mm_name')||'').trim(),job:(g(($('mm_t')||{}).value==='tr'?'mm_job2':'mm_job')||'').trim(),mo:g(($('mm_t')||{}).value==='tr'?'mm_mo2':'mm_mo'),yr:g(($('mm_t')||{}).value==='tr'?'mm_yr2':'mm_yr'),amt:g('mm_amt'),why:(g('mm_why')||'').trim(),legs,days:g('mm_days'),rt:!!($('mm_rt')||{}).checked}; }
-function memoPrev(){ memoRead(); $('mm_bonus').hidden=MEMO.f.t==='tr'; $('mm_tr').hidden=MEMO.f.t!=='tr'; $('mm_pv').srcdoc=memoHtml(MEMO.f); }
-function memoLegAdd(from,to,val){ const d=document.createElement('div'); d.className='lg'; d.style.cssText='display:grid;grid-template-columns:1fr 1fr 110px auto;gap:6px;margin:4px 0'; d.innerHTML=`<input class="f" placeholder="من محطة" value="${esc(from||'')}"><input class="t" placeholder="إلى محطة" value="${esc(to||'')}"><input class="v" type="number" min="0" step="any" placeholder="القيمة" value="${val==null?'':val}"><button class="btn sm" type="button">حذف</button>`; d.oninput=memoPrev; d.querySelector('button').onclick=()=>{ d.remove(); memoPrev(); }; $('mm_legs').appendChild(d); }
 async function memoLoad(){ try{ const L=await BE.rcList('memos'); const c=L.find(x=>x.id==='cfg'); if(c) MEMO.cfg={uid:c.uid||'',day:+c.day||29,last:c.last||''}; }catch(e){} }
-async function mountMemos(){ setLayout({view:true}); $('view').innerHTML='<div class="card muted">جارٍ التحميل…</div>'; await memoLoad(); const ed=can('memos','edit'), c=memoCairo(); let users=[]; if(ed){ try{ users=await BE.listUsers(); }catch(e){} }
-  const mo=MEMO_MO.map((n,i)=>`<option value="${i+1}"${i+1===c.m?' selected':''}>${n}</option>`).join('');
-  $('view').innerHTML=`<div class="card"><h2 style="margin:0 0 4px">مذكرات داخلية</h2><div class="muted" style="margin-bottom:10px">اختر المذكرة واملأ البيانات ثم اطبع — التاريخ بيتحط تلقائي بتاريخ يوم الطباعة.</div>
-  <label>نوع المذكرة <select id="mm_t"><option value="bonus">طلب اعتماد صرف علاوة</option><option value="tr">صرف بدل مواصلات</option></select></label>
-  <div id="mm_bonus">
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0"><label>اسم الموظف<input id="mm_name" placeholder="إبراهيم سعيد أحمد" value="إبراهيم سعيد أحمد"></label><label>الوظيفة<input id="mm_job" value="مشرف الحي"></label><label>الشهر<select id="mm_mo">${mo}</select></label><label>السنة<input id="mm_yr" type="number" value="${c.y}"></label><label>المبلغ (جنيه)<input id="mm_amt" type="number" min="0" value="2000"></label></div>
-  <label>سبب العلاوة (فقرة ثانية — قابلة للتعديل)<textarea id="mm_why" rows="2" style="width:100%">وذلك تقديرًا لما يبذله من جهود في أداء مهام عمله، وحرصًا على تحفيزه وتقديرًا لمجهوداته المبذولة خلال الفترة الماضية.</textarea></label>
-  </div>
-  <div id="mm_tr" hidden><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0"><label>اسم الموظف<input id="mm_name2"></label><label>الوظيفة (اختياري)<input id="mm_job2"></label><label>الشهر<select id="mm_mo2">${mo}</select></label><label>السنة<input id="mm_yr2" type="number" value="${c.y}"></label><label>عدد أيام الحضور (أيام المواصلات)<input id="mm_days" type="number" min="0" value="22"></label></div>
-  <div style="font-weight:700;margin-top:6px">المحطات وقيمة المواصلات من كل محطة للتالية حتى المصنع</div><div id="mm_legs"></div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0"><button class="btn" id="mm_addleg" type="button">+ إضافة محطة</button><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="mm_rt"> احسب ذهاب وإياب (×2)</label></div></div>
-  <div style="margin:10px 0"><button class="btn" id="mm_pr" type="button">🖨️ طباعة المذكرة بلوجو الشركة والمجموعة</button></div>
-  <div class="muted" style="font-size:12px;margin-bottom:4px">معاينة (التاريخ بيتحط تلقائي يوم الطباعة)</div><iframe id="mm_pv" style="width:100%;height:1100px;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe></div>
-  ${ed?`<div class="card" style="margin-top:12px"><h3 style="margin:0 0 6px">تنبيه شهري</h3><div class="muted" style="margin-bottom:8px">يظهر تنبيه تلقائي في الصفحة الرئيسية للمستخدم المحدد يوم كذا من كل شهر (وبيفضل لحد ما يتقفل أو تتم الطباعة).</div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><label>المستخدم<select id="mm_u"><option value="">— بدون تنبيه —</option>${users.map(u=>`<option value="${esc(u.uid)}"${u.uid===MEMO.cfg.uid?' selected':''}>${esc(u.name||u.email)}</option>`).join('')}</select></label><label>يوم الشهر<input id="mm_d" type="number" min="1" max="28" style="width:80px" value="${Math.min(MEMO.cfg.day,31)}"></label><button class="btn" id="mm_sv" type="button">حفظ التنبيه</button></div></div>`:''}`;
-  ['mm_t','mm_name','mm_job','mm_mo','mm_yr','mm_amt','mm_why','mm_name2','mm_job2','mm_mo2','mm_yr2','mm_days','mm_rt'].forEach(i=>$(i).oninput=$(i).onchange=memoPrev); $('mm_addleg').onclick=()=>{ const ls=document.querySelectorAll('#mm_legs .lg'), pt=ls.length?ls[ls.length-1].querySelector('.t').value:''; if(ls.length&&pt==='المصنع'){ ls[ls.length-1].querySelector('.t').value=''; } memoLegAdd(pt==='المصنع'?'':pt,'المصنع',''); memoPrev(); }; memoLegAdd('','المصنع',''); $('mm_pr').onclick=()=>{ memoPrint(); memoMark(); }; memoPrev();
-  if($('mm_sv')) $('mm_sv').onclick=async()=>{ try{ MEMO.cfg={uid:$('mm_u').value,day:Math.max(1,Math.min(31,+$('mm_d').value||29)),last:''}; await BE.rcSet('memos','cfg',MEMO.cfg); toast('اتحفظ التنبيه ✓'); }catch(e){ toast(authMsg(e),true); } }; }
+/* ---- مذكرات داخلية: نفس نظام نماذج العمل (ورقة HTML قابلة للتعديل + طباعة) ---- */
+MEMO.trs=[]; MEMO.tab='list';
+const memoTrGo=e=>(e.st||[]).reduce((a,x)=>a+(+x.v||0),0), memoTrBk=e=>(e.back!==undefined&&e.back!==null&&e.back!=='')?(+e.back||0):memoTrGo(e);
+const memoTrAmt=(e,w)=>w==='go'?memoTrGo(e):w==='bk'?memoTrBk(e):memoTrGo(e)+memoTrBk(e);
+const memoNf=n=>n?(Math.round(n*100)/100).toLocaleString('en-US',{maximumFractionDigits:2}):'';
+async function memoTrLoad(){ try{ MEMO.trs=(await BE.rcList('memoTrans')).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')); }catch(e){ MEMO.trs=[]; } }
+const memoHdr=()=>`<div class="mhd"><img class="r" src="${OBAK}" alt=""><div class="c"><b>شركة أوباك للصناعات الغذائية</b><small>إدارة الموارد البشرية — قسم شؤون العاملين</small></div><img class="l" src="${TOL}" alt=""></div><div class="mtt"><span>مذكرة داخلية</span></div>`;
+const memoSig=(a,b)=>`<table class="wtb" style="margin-top:8mm"><thead><tr><th>${a}</th><th>${b}</th></tr></thead><tbody><tr><td style="height:24mm"></td><td></td></tr></tbody></table>`;
+WF_EMP.memobonus={n:'name',j:'job'};
+WF_FORMS.push(
+ {id:'memobonus',hide:true,title:'طلب اعتماد صرف علاوة',desc:'',land:false,
+  init:()=>({date:wfTodayISO(),mon:MEMO_MO[memoCairo().m-1],yr:String(memoCairo().y),why:'وذلك تقديرًا لما يبذله من جهود في أداء مهام عمله، وحرصًا على تحفيزه وتقديرًا لمجهوداته المبذولة خلال الفترة الماضية.'}),
+  calc:root=>{ const g=k=>(root.querySelector(`[data-k="${k}"]`)||{}).value||'', amt=parseFloat(g('amt'))||0, w=root.querySelector('.mw'), s=root.querySelector('.ms'); if(w) w.textContent=amt?memoTaf(amt):'……'; if(s) s.textContent='طلب اعتماد صرف علاوة للسيد/ '+(g('name').trim()||'………')+(g('job').trim()?' – '+g('job').trim():''); return null; },
+  html:()=>`${memoHdr()}<table class="wtb"><tbody><tr><td class="k">التاريخ</td><td style="width:30%">${wfD('date')}</td><td class="k">الموضوع</td><td class="ms"></td></tr></tbody></table>
+   <div class="mbx"><div class="wrw"><b>السيد الأستاذ/ نائب المدير العام</b></div><div class="wrw">تحية طيبة وبعد،،،</div>
+   <p class="wp">نرجو من سيادتكم التكرم بالموافقة على اعتماد صرف علاوة للسيد/ ${wfI('name','55mm')}، الذي يشغل وظيفة ${wfI('job','45mm')}، وذلك عن شهر ${wfMon('mon')} ${wfI('yr','18mm','inputmode="numeric"')}، بقيمة ${wfI('amt','28mm','type="number" min="0" step="any" inputmode="decimal"')} جنيه (فقط <b class="mw"></b> جنيه لا غير).</p>
+   ${wfTA('why',3)}<div class="wc" style="margin-top:10mm"><b>وتفضلوا بقبول فائق الاحترام والتقدير،،،</b></div></div>${memoSig('إدارة الموارد البشرية','اعتماد نائب المدير العام')}`},
+ {id:'memotr',hide:true,title:'صرف بدل مواصلات',desc:'',land:false,
+  init:()=>({date:wfTodayISO(),n:8}),
+  calc:root=>{ const V=WF.vals.memotr||{}, n=V.n||8, by=new Map(); let tot=0;
+    for(let i=0;i<n;i++){ const sel=root.querySelector(`[data-k="s${i}"]`), wd=root.querySelector(`[data-k="w${i}"]`), am=root.querySelector(`[data-k="a${i}"]`), st=root.querySelector(`[data-r="${i}"]`); if(!sel) continue;
+      const e=MEMO.trs.find(x=>x.id===sel.value), w=wd?wd.value:'both';
+      if(st) st.textContent=e?(e.st||[]).filter(x=>x.n||x.v).map(x=>(x.n||'—')+' '+memoNf(+x.v||0)).join(' ← '):'';
+      if(e&&!V['m'+i]&&am){ am.value=memoNf(memoTrAmt(e,w)).replace(/,/g,''); V['a'+i]=am.value; }
+      const a=am?parseFloat(am.value)||0:0; if(e&&a){ const o=by.get(e.id)||{name:e.name,n:0,t:0}; o.n++; o.t+=a; by.set(e.id,o); } tot+=a; }
+    const T=root.querySelector('.mtot'), W=root.querySelector('.mw'), S=root.querySelector('.msum'); if(T) T.textContent=memoNf(tot)||'0'; if(W) W.textContent=tot?memoTaf(tot):'……';
+    if(S) S.innerHTML=[...by.values()].map(o=>`<tr><td>${esc(o.name)}</td><td class="c">${o.n}</td><td class="c">${memoNf(o.t)}</td></tr>`).join('')||'<tr><td colspan="3" class="c">—</td></tr>'; return null; },
+  html:()=>{ const V=WF.vals.memotr||{}, n=V.n||8, PER=12, pages=Math.max(1,Math.ceil(n/PER)), opts='<option value=""></option>'+MEMO.trs.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
+    const row=i=>`<tr><td class="c">${i+1}</td><td><select class="wi" data-k="s${i}" style="width:100%" onchange="delete WF.vals.memotr.m${i}">${opts}</select></td><td>${wfI('d'+i,'100%','type="date"')}</td><td><select class="wi" data-k="w${i}" style="width:100%" onchange="delete WF.vals.memotr.m${i}"><option value="both">ذهاب وعودة</option><option value="go">ذهاب</option><option value="bk">عودة</option></select></td><td class="c" style="font-size:8pt"><span data-r="${i}"></span></td><td>${wfI('a'+i,'100%','type="number" min="0" step="any" inputmode="decimal" oninput="WF.vals.memotr.m'+i+'=1"')}</td></tr>`;
+    const out=[]; for(let p=0;p<pages;p++){ const a=p*PER, b=Math.min(n,a+PER), last=p===pages-1;
+      out.push(`${memoHdr()}${p===0?`<table class="wtb"><tbody><tr><td class="k">التاريخ</td><td style="width:30%">${wfD('date')}</td><td class="k">الموضوع</td><td>طلب اعتماد صرف بدل مواصلات</td></tr></tbody></table><div class="wrw" style="margin-top:3mm"><b>السيد الأستاذ/ نائب المدير العام</b> — تحية طيبة وبعد،،،</div><div class="wrw">نرجو من سيادتكم التكرم بالموافقة على صرف بدل المواصلات الموضح تفصيلًا بالكشف التالي:</div>`:`<div class="wrw" style="margin-top:3mm"><b>تابع كشف صرف بدل المواصلات (${p+1}/${pages})</b></div>`}
+      <table class="wtb mt2"><thead><tr><th style="width:9mm">م</th><th style="width:44mm">الموظف</th><th style="width:30mm">التاريخ</th><th style="width:27mm">الاتجاه</th><th>المحطات</th><th style="width:24mm">القيمة</th></tr></thead><tbody>${Array.from({length:b-a},(_,k)=>row(a+k)).join('')}</tbody>
+      ${last?`<tfoot><tr><td colspan="5" style="font-weight:800;text-align:left;padding-left:4mm">الإجمالي</td><td class="c"><b class="mtot"></b></td></tr></tfoot></table><div class="wrw" style="margin-top:2mm">أي ما قيمته (فقط <b class="mw"></b> جنيه لا غير).</div>
+      <div class="wsh" style="font-size:11pt;margin-top:4mm">ملخص حسب الموظف</div><table class="wtb"><thead><tr><th>الموظف</th><th style="width:24mm">عدد المرات</th><th style="width:30mm">الإجمالي</th></tr></thead><tbody class="msum"></tbody></table>${memoSig('إدارة الموارد البشرية','اعتماد نائب المدير العام')}`:'</table>'}`); }
+    return out; }}
+);
+function memoTabs(){ const t=(k,l)=>`<button type="button" data-mmt="${k}" class="${MEMO.tab===k?'on':''}">${l}</button>`; return `<div class="wftabs">${t('list','📝 المذكرات')}${t('db','🚌 بيانات المواصلات')}${can('memos','edit')?t('set','⚙ تنبيه شهري'):''}</div>`; }
+function memoBar(f){ const b=document.querySelector('.wfbar'); if(!b) return; if(f.id==='memotr') b.querySelector('b').insertAdjacentHTML('afterend','<button class="btn" type="button" data-mm="addrow">+ إضافة صف</button><button class="btn" type="button" data-mm="addrow5">+ 5 صفوف</button><button class="btn" type="button" data-mm="delrow">− حذف آخر صف</button>'); }
+function memoOpen(id){ WF.cur=id; if(WF.vals[id]) WF.vals[id].date=wfTodayISO(); const f=wfDef(id); wfEdit(f); memoBar(f); }
+async function mountMemos(){ setLayout({view:true}); wfCss(); WF.cur=null; MEMO.tab='list'; $('view').innerHTML='<div class="card muted">جارٍ التحميل…</div>'; await Promise.all([memoLoad(),memoTrLoad()]); memoRender(); }
+function memoRender(){ wfCss(); if(WF.cur){ const f=wfDef(WF.cur); wfEdit(f); memoBar(f); return; }
+  if(MEMO.tab==='db'){ memoDbRender(); return; } if(MEMO.tab==='set'&&can('memos','edit')){ memoSetRender(); return; }
+  const L=[['memobonus','طلب اعتماد صرف علاوة','مذكرة لنائب المدير العام باعتماد علاوة لموظف (المبلغ بالحروف تلقائي)'],['memotr','صرف بدل مواصلات','كشف بدل مواصلات: اختار الموظف والتاريخ والاتجاه (ذهاب / عودة / الاثنين) والقيمة بتتحسب من «بيانات المواصلات»']];
+  $('view').innerHTML=`<div class="card">${memoTabs()}<div class="tb"><h2 style="margin:0">مذكرات داخلية</h2></div><div class="muted" style="font-size:13px;margin-top:4px">اختار المذكرة، عدّل عليها مباشرة، وبعدين اضغط «طباعة / حفظ PDF». التاريخ بيتحط تلقائي بتاريخ اليوم.</div><div class="wfgrid">${L.map(x=>`<div class="wfc"><b>${x[1]}</b><div class="d">${x[2]}</div><button class="btn pri" type="button" data-wfo="${x[0]}">فتح المذكرة</button></div>`).join('')}</div></div>`; }
+function memoDbRow(e){ const st=(e.st&&e.st.length?e.st:[{n:'',v:''}]);
+  return `<tr data-id="${esc(e.id)}"><td><input class="mn" list="mm_emps" value="${esc(e.name||'')}" placeholder="اسم الموظف" style="min-width:170px"></td><td><div class="sts">${st.map(x=>`<div class="sr"><input class="sn" placeholder="المحطة" value="${esc(x.n||'')}"><input class="sv" type="number" min="0" step="any" placeholder="القيمة" value="${x.v===undefined?'':x.v}" style="width:90px"><button class="btn sm" type="button" data-mm="rmst">✕</button></div>`).join('')}</div><button class="btn sm" type="button" data-mm="addst">+ محطة</button></td><td class="c"><b class="go">${memoNf(memoTrGo(e))||0}</b></td><td class="c"><input class="bk" type="number" min="0" step="any" value="${e.back===undefined||e.back===null?'':e.back}" placeholder="${memoNf(memoTrGo(e))||0}" style="width:90px"></td><td style="white-space:nowrap"><button class="btn pri sm" type="button" data-mm="save">حفظ</button> <button class="btn sm" type="button" data-mm="del">حذف</button></td></tr>`; }
+async function memoDbRender(){ const ed=can('memos','edit'); const L=await wfEmpsLoad().catch(()=>null);
+  $('view').innerHTML=`<div class="card">${memoTabs()}<style>#mmdb table{width:100%;border-collapse:collapse}#mmdb th{background:#1e3a5f;color:#fff;padding:8px;text-align:center}#mmdb td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}#mmdb td.c{text-align:center;white-space:nowrap}#mmdb .sr{display:flex;gap:4px;margin:2px 0}#mmdb .sn{flex:1;min-width:120px}</style>
+  <div class="tb"><h2 style="margin:0">بيانات المواصلات</h2><span style="flex:1"></span>${ed?'<button class="btn pri" type="button" data-mm="addemp">+ موظف</button>':''}</div>
+  <div class="muted" style="font-size:13px;margin:4px 0 8px">لكل موظف: المحطات اللي بيركبها وقيمة كل محطة (من محطة للتانية لحد المصنع). إجمالي الذهاب = مجموع القيم، والعودة بتتساوى مع الذهاب لو سيبتها فاضية أو تكتب قيمة مختلفة. المذكرات بتاخد القيم من هنا.</div>
+  <datalist id="mm_emps">${(L||[]).map(e=>`<option value="${esc(e.n)}">`).join('')}</datalist>
+  <div id="mmdb"><table><thead><tr><th>الموظف</th><th>المحطات وقيمة كل محطة</th><th>إجمالي الذهاب</th><th>إجمالي العودة</th><th></th></tr></thead><tbody id="mm_tb">${MEMO.trs.map(memoDbRow).join('')||'<tr><td colspan="5" class="muted" style="text-align:center;padding:16px">لسه مفيش موظفين — اضغط «+ موظف».</td></tr>'}</tbody></table></div></div>`;
+  if(!ed){ document.querySelectorAll('#mmdb input,#mmdb button').forEach(x=>x.disabled=true); }
+  $('mm_tb').oninput=e=>{ const tr=e.target.closest('tr[data-id]'); if(!tr) return; memoDbCalc(tr); }; }
+function memoDbRead(tr){ const st=[...tr.querySelectorAll('.sr')].map(r=>({n:r.querySelector('.sn').value.trim(),v:r.querySelector('.sv').value})).filter(x=>x.n||x.v!==''); st.forEach(x=>{ x.v=parseFloat(x.v)||0; }); const b=tr.querySelector('.bk').value; return {name:tr.querySelector('.mn').value.trim(),st,back:b===''?null:parseFloat(b)||0}; }
+function memoDbCalc(tr){ const d=memoDbRead(tr), go=memoTrGo(d); tr.querySelector('.go').textContent=memoNf(go)||0; tr.querySelector('.bk').placeholder=memoNf(go)||0; }
+function memoSetRender(){ (async()=>{ let users=[]; try{ users=await BE.listUsers(); }catch(e){}
+  $('view').innerHTML=`<div class="card">${memoTabs()}<h3 style="margin:0 0 6px">تنبيه شهري</h3><div class="muted" style="margin-bottom:8px">يظهر تنبيه تلقائي في الصفحة الرئيسية للمستخدم المحدد يوم كذا من كل شهر (وبيفضل لحد ما يتقفل).</div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><label>المستخدم<select id="mm_u"><option value="">— بدون تنبيه —</option>${users.map(u=>`<option value="${esc(u.uid)}"${u.uid===MEMO.cfg.uid?' selected':''}>${esc(u.name||u.email)}</option>`).join('')}</select></label><label>يوم الشهر<input id="mm_d" type="number" min="1" max="31" style="width:80px" value="${MEMO.cfg.day}"></label><button class="btn pri" id="mm_sv" type="button">حفظ التنبيه</button></div></div>`;
+  $('mm_sv').onclick=async()=>{ try{ MEMO.cfg={uid:$('mm_u').value,day:Math.max(1,Math.min(31,+$('mm_d').value||29)),last:''}; await BE.rcSet('memos','cfg',MEMO.cfg); toast('اتحفظ التنبيه ✓'); }catch(e){ toast(authMsg(e),true); } }; })(); }
+function memoClick(t){ if(CUR.mod!=='memos') return false;
+  const tb=t.closest('[data-mmt]'); if(tb){ MEMO.tab=tb.dataset.mmt; WF.cur=null; memoRender(); return true; }
+  const o=t.closest('[data-wfo]'); if(o){ memoOpen(o.dataset.wfo); return true; }
+  if(t.closest('[data-wfback]')){ WF.cur=null; memoRender(); return true; }
+  if(t.closest('[data-wfclr]')){ if(confirm('مسح كل الحقول؟')){ const f=wfDef(WF.cur); WF.vals[f.id]=f.init(); wfEdit(f); memoBar(f); } return true; }
+  if(t.closest('[data-wfprint]')){ wfPrint(); return true; }
+  const b=t.closest('[data-mm]'); if(!b) return false; const a=b.dataset.mm;
+  if(a==='addrow'||a==='addrow5'||a==='delrow'){ const V=WF.vals.memotr, n=V.n||8, nn=a==='delrow'?Math.max(1,n-1):n+(a==='addrow5'?5:1); if(a==='delrow'){ ['s','d','w','a','m'].forEach(p=>delete V[p+(n-1)]); } V.n=nn; const f=wfDef('memotr'); wfEdit(f); memoBar(f); return true; }
+  const tr=b.closest('tr[data-id]');
+  if(a==='addemp'){ const e={id:'mt_'+Date.now().toString(36),name:'',st:[{n:'',v:''}]}; const tbody=$('mm_tb'); if(!tbody.querySelector('tr[data-id]')) tbody.innerHTML=''; tbody.insertAdjacentHTML('afterbegin',memoDbRow(e)); return true; }
+  if(a==='addst'&&tr){ const d=document.createElement('div'); d.className='sr'; d.innerHTML='<input class="sn" placeholder="المحطة"><input class="sv" type="number" min="0" step="any" placeholder="القيمة" style="width:90px"><button class="btn sm" type="button" data-mm="rmst">✕</button>'; tr.querySelector('.sts').appendChild(d); return true; }
+  if(a==='rmst'&&tr){ const sr=b.closest('.sr'); if(tr.querySelectorAll('.sr').length>1) sr.remove(); else sr.querySelectorAll('input').forEach(i=>i.value=''); memoDbCalc(tr); return true; }
+  if(a==='save'&&tr){ const d=memoDbRead(tr); if(!d.name){ toast('اكتب اسم الموظف',true); return true; } if(!d.st.length){ toast('اكتب محطة واحدة على الأقل',true); return true; }
+    BE.rcSet('memoTrans',tr.dataset.id,d).then(()=>{ const i=MEMO.trs.findIndex(x=>x.id===tr.dataset.id), r={id:tr.dataset.id,...d}; if(i>=0) MEMO.trs[i]=r; else MEMO.trs.push(r); MEMO.trs.sort((x,y)=>String(x.name).localeCompare(String(y.name),'ar')); toast('اتحفظ ✓'); }).catch(er=>toast(authMsg(er),true)); return true; }
+  if(a==='del'&&tr){ const id=tr.dataset.id, ex=MEMO.trs.find(x=>x.id===id); if(!ex){ tr.remove(); return true; } if(!confirm('حذف «'+ex.name+'» من بيانات المواصلات؟')) return true; BE.rcDel('memoTrans',id).then(()=>{ MEMO.trs=MEMO.trs.filter(x=>x.id!==id); tr.remove(); toast('تم الحذف'); }).catch(er=>toast(authMsg(er),true)); return true; }
+  return false; }
+
 async function memoMark(){ const c=memoCairo(); if(MEMO.cfg.uid&&ME&&MEMO.cfg.uid===ME.uid){ MEMO.cfg.last=c.y+'-'+c.m; try{ await BE.rcSet('memos','cfg',MEMO.cfg); }catch(e){} } }
 async function memoRemind(){ try{ if(!ME||!can('memos','view')) return; await memoLoad(); const k=MEMO.cfg, c=memoCairo(); if(!k.uid||k.uid!==ME.uid||c.d<k.day||k.last===c.y+'-'+c.m) return; const h=$('home'); if(!h||h.hidden||$('memoBn')) return;
   const bn=document.createElement('div'); bn.id='memoBn'; bn.style.cssText='margin:10px auto;max-width:900px;padding:12px 14px;border:1px solid #c9a227;background:#fff8e1;border-radius:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-weight:700'; bn.innerHTML=`<span>📝 تنبيه: مذكرة طلب اعتماد العلاوة الشهرية مستحقة (يوم ${k.day}).</span><span><a class="btn" href="#/memos">فتح المذكرة</a> <button class="btn" type="button" id="memoX">إخفاء</button></span>`; h.prepend(bn);
@@ -9837,6 +9864,7 @@ document.addEventListener('click',e=>{
   if(t.closest('#mg_go')) runMigrate();
   if(formsClick(t)) return;
   if(cuClick(t)) return;
+  if(memoClick(t)) return;
   if(linksClick(t)) return;
   if(orgClick(t)) return;
   if(idClick(t)) return;
