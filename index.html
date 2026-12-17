@@ -49,6 +49,7 @@ body{font-family:"Segoe UI","Tahoma","Arial","Noto Sans Arabic","DejaVu Sans",sa
 
 /* حقول داخل النصوص */
 .fv{font-weight:700;color:#10208a}
+@media screen{.ctx-ed{outline:1.5px dashed #c9a227;background:#fffdf0;cursor:text}.ctx-ed:focus{outline:2px solid #d71920}}
 .fv:empty::before{content:"";display:inline-block;min-width:var(--w,10em);border-bottom:1px dotted #444;height:1em;vertical-align:baseline}
 .bl{display:inline-block;min-width:3em;border-bottom:1px dotted #444;height:1em;vertical-align:baseline}
 .bx{display:inline-flex;align-items:center;justify-content:center;width:4mm;height:4mm;border:1px solid #222;vertical-align:middle;font-style:normal;font-size:12px;line-height:1;font-weight:900}
@@ -450,7 +451,8 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
             <div class="fld"><label for="cin_sal">الراتب الشهري</label><input type="text" id="cin_sal" autocomplete="off" placeholder="مثال: 6000 جنيه"></div>
             <div class="fld"><label for="cin_notice">مدة الإخطار (شهر) — «بمدة لا تقل عن ( ) شهر»</label><input type="text" id="cin_notice" autocomplete="off" placeholder="مثال: 2"></div>
             <div class="fld"><label for="cin_refund">رد راتب (شهر) — «برد راتب ( ) شهر»</label><input type="text" id="cin_refund" autocomplete="off" placeholder="مثال: 3"></div>
-          </div></div>
+          </div>
+          <div id="ctx_ad" hidden style="margin-top:10px;padding-top:8px;border-top:1px dashed #c9a227;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><label style="font-weight:700"><input type="checkbox" id="ctx_on"> ✏️ تعديل بنود العقد (للأدمن فقط)</label><button class="btn" type="button" data-ctx="save">💾 حفظ التعديلات للجميع</button><button class="btn" type="button" data-ctx="reset">↩ استرجاع النص الأصلي</button><span class="muted" style="font-size:12px">فعّل التعديل واضغط على أي بند في ورقة العقد واكتب — التعديل بيتكرر في كل النسخ، و«حفظ» بيثبّته كنص دائم.</span></div></div>
         <div class="opts">
           <label class="o_ak">نسخ الإقرارات <input type="number" id="c_ak" min="0" max="9" value="1"></label>
           <label class="o_kn">نسخ إقرار القرابة <input type="number" id="c_kn" min="0" max="9" value="1"></label>
@@ -1609,7 +1611,7 @@ function contractPages(n, total){
    <td><p><b>الطرف الثاني (الموظف)</b></p><p>الاسم / ${F('name',14)}</p><p>التوقيع / ${B(14)}</p><p>الرقم القومي / ${F('nid',12)}</p><p>البصمة / ${B(14)}</p></td>
   </tr></table>
   </div>`;
-  return [p1,p2,p3,p4].map((p,i)=>textPage(p,'',ft(i+1)));
+  return [p1,p2,p3,p4].map((p,i)=>textPage(p,'cpg',ft(i+1)));
 }
 
 /* ---------- الإقرارات ---------- */
@@ -2545,6 +2547,20 @@ function onHInput(){
   const hi=$('h_nid'); hi.textContent=!raw?'':raw.length===14?'✓ 14 رقم':`${raw.length} من 14 رقم`; hi.className='hint'+(raw&&raw.length!==14?' bad':'');
   refreshV();
 }
+/* ---- تعديل بنود العقد (أدمن فقط) ---- */
+const CTX={ov:{},on:false,wired:false};
+const ctEls=pg=>[...pg.querySelectorAll('.ct > p, .ct > span.bn')];
+function ctxApply(){ const pgs=[...document.querySelectorAll('.tp.cpg')];
+  pgs.forEach((pg,i)=>ctEls(pg).forEach((el,j)=>{ const k=(i%4)+':'+j; if(CTX.ov[k]!==undefined) el.innerHTML=CTX.ov[k]; el.dataset.ck=k;
+    if(CTX.on&&ME&&ME.isAdmin){ el.contentEditable='true'; el.classList.add('ctx-ed'); el.querySelectorAll('[data-f]').forEach(f=>f.contentEditable='false'); } })); refreshV(); }
+function ctxWire(){ if(CTX.wired) return; CTX.wired=true;
+  document.addEventListener('input',e=>{ const el=e.target.closest&&e.target.closest('.ctx-ed'); if(!el||!CTX.on) return; const k=el.dataset.ck, h=el.innerHTML; CTX.ov[k]=h; CTX.dirty=true;
+    document.querySelectorAll('.tp.cpg [data-ck="'+k+'"]').forEach(o=>{ if(o!==el){ o.innerHTML=h; o.querySelectorAll('[data-f]').forEach(f=>f.contentEditable='false'); } }); refreshV(); });
+  document.addEventListener('change',e=>{ if(e.target.id==='ctx_on'){ CTX.on=e.target.checked; buildHiring(); } });
+  document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('[data-ctx]'); if(!b) return;
+    if(b.dataset.ctx==='save'){ try{ await BE.rcSet('contractTpl','main',{ov:CTX.ov,by:ME.name||ME.email||'',at:Date.now()}); CTX.dirty=false; toast('اتحفظت تعديلات العقد — هتظهر لكل المستخدمين ✓'); }catch(er){ toast(authMsg(er),true); } }
+    if(b.dataset.ctx==='reset'){ if(!confirm('استرجاع نص العقد الأصلي ومسح كل التعديلات؟')) return; CTX.ov={}; try{ await BE.rcSet('contractTpl','main',{ov:{},by:ME.name||'',at:Date.now()}); }catch(er){} buildHiring(); toast('اتسترجع النص الأصلي'); } }); }
+async function ctxLoad(){ try{ const l=await BE.rcList('contractTpl'), m=l.find(x=>x.id==='main'); CTX.ov=(m&&m.ov)||{}; }catch(e){ CTX.ov={}; } }
 function buildHiring(){
   const dx=$('k_dx').checked, out=[];
   const n=(id,act)=>can('hiring',act)?Math.max(0,Math.min(9,+$(id).value||0)):0;
@@ -2553,12 +2569,12 @@ function buildHiring(){
   for(let i=0;i<nk;i++) addDoc(out,kinPages(),dx);
   for(let i=1;i<=nc;i++) addDoc(out,contractPages(i,nc),dx);
   for(let i=0;i<np;i++) addDoc(out,policyPages(),dx);
-  renderSheets(out,'cnt_h',dx);
+  renderSheets(out,'cnt_h',dx); ctxApply();
 }
 function mountHiring(){
   setLayout({panel:'pn_hiring',sheets:true}); rcUI('hiring'); hjInit(); rtInit();
-  [['acks','o_ak'],['kin','o_kn'],['contract','o_ct'],['policy','o_po']].forEach(([a,c])=>document.querySelector('.'+c).hidden=!can('hiring',a)); if($('ct_box')) $('ct_box').hidden=!can('hiring','contract');
-  buildHiring();
+  [['acks','o_ak'],['kin','o_kn'],['contract','o_ct'],['policy','o_po']].forEach(([a,c])=>document.querySelector('.'+c).hidden=!can('hiring',a)); if($('ct_box')) $('ct_box').hidden=!can('hiring','contract'); if($('ctx_ad')) $('ctx_ad').hidden=!(ME&&ME.isAdmin);
+  ctxWire(); buildHiring(); ctxLoad().then(()=>{ if(Object.keys(CTX.ov).length) buildHiring(); });
 }
 
 /* ---------------- مديول: أوراق الاستقالة ---------------- */
