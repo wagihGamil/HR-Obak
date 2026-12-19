@@ -502,6 +502,10 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
           <span class="sp"></span><span class="cnt" id="cnt_i"></span>
           <button class="pbtn" type="button">طباعة الاستمارة</button>
         </div>
+        <div class="pick" id="ins_ct" hidden>
+          <label title="بيطبع بعد الاستمارة نسخة من عقد العمل (نفس نص مديول أوراق التعيين) ببيانات الموظف: الاسم والرقم القومي والعنوان والوظيفة وتاريخ بداية الاشتراك كتاريخ للعقد والراتب = الأجر الشامل في الاستمارة"><input type="checkbox" id="ct_on"> 📄 اطبع مع الاستمارة نسخة من العقد (بنفس بيانات الاستمارة)</label>
+          <label>نسخ العقد <input type="number" id="c_ict" min="1" max="5" value="1" style="width:56px;font:inherit;padding:4px 6px;border:1.5px solid #c3c6cf;border-radius:6px"></label>
+        </div>
         <div class="pick" id="ins_att">
           <label title="بيدوّر في الفولدر على ملف باسم كود الموظف (PDF أو صورة) ويطبعه بعد الاستمارة"><input type="checkbox" id="att_on"> طباعة مرفقات الموظف (شهادة الميلاد، المؤهل، البطاقة…)</label>
           <button class="btn" type="button" id="att_pick">اختيار فولدر المرفقات</button>
@@ -2691,10 +2695,20 @@ async function mountInsurance(sub){
     if(CUR.sub!==sub) return;
     $('emp_dl').innerHTML=INS.rows.map(r=>`<option value="${esc(rowLabel(r))}">`).join('');
     const cur=INS.sel&&findRow(INS.sel); $('emp_pick').value=cur?rowLabel(cur):'';
-    attInit(); renderInsForm();
+    $('ins_ct').hidden=sub!=='s1'; attInit(); renderInsForm();
     const savePc=async v=>{ const row=INS.sel&&findRow(INS.sel); if(!row) return; row.x=row.x||{}; const au=profAuto(S(row.job)); v=S(v).trim(); if(!v||(au&&au.how==='exact'&&v===au.c)) delete row.x.profCode; else row.x.profCode=v; try{ await BE.updateEmployee(row); toast('تم الحفظ ✓'); }catch(e){ toast(authMsg(e),true); } renderInsForm(); };
     $('ins_pc').onchange=()=>savePc($('ins_pc').value); $('ins_pcs').onclick=()=>{ const row=INS.sel&&findRow(INS.sel); if(row) profPick(S(row.job),c=>savePc(c)); };
   }
+}
+/* ---- عقد العمل مع استمارة 1: نفس نص العقد ببيانات الاستمارة ---- */
+function insIso(v){ v=S(v).trim(); let m=v.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return m[0]; m=v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/); return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:''; }
+function insContract(rec,copies){
+  const iso=insIso(rec['تاريخ بدأ الاشتراك']), fd=x=>x?x.split('-').reverse().join(' / '):'';
+  let end=''; if(iso){ const d=new Date(iso+'T12:00:00'); d.setFullYear(d.getFullYear()+1); d.setDate(d.getDate()-1); end=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  const sal=S(rec['الاجر الشامل']).trim(), addr=['عقار رقم','شارع','قرية','قسم / مركز','محافظة'].map(k=>S(rec[k]).trim()).filter(Boolean).join(' - ');
+  const vals={cd:iso?new Date(iso+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long'}):'',cdt:fd(iso),name:S(rec['اسم المؤمن عليه']).trim(),addr,nid:S(rec['الرقم القومي']).trim(),cj:S(rec['المهنة']).trim(),cs:fd(iso),ce:fd(end),csal:sal,cn:V.cn||'',cr:V.cr||''};
+  const out=[]; for(let c=1;c<=copies;c++) contractPages(c,copies).forEach(h=>out.push(h.replace(/<span class="fv" data-f="(\w+)"( style="[^"]*")><\/span>/g,(m,k,st)=>vals[k]?`<span class="fv"${st}>${esc(vals[k])}</span>`:m)));
+  return out;
 }
 /* ---- طباعة التأمينات: موظف / محددين / الكل + المرفقات ---- */
 INS.mode='one'; INS.multi=new Set(); INS.att={on:false,files:null,dirName:'',cache:new Map(),handle:null}; INS.busy=false;
@@ -2806,7 +2820,7 @@ async function renderInsForm(){
   const tok=++insTok; const key=CUR.sub; const n=Math.max(1,Math.min(9,+$('c_ins').value||1));
   const natt=Math.max(1,Math.min(9,+$('c_att').value||1));
   const targets=insTargets(); const list=targets.length?targets:[null];
-  const base=list.map(row=>{ const rec=row?buildRec(row,INS.defs):null; const pages=[]; for(let i=0;i<n;i++) pages.push(...xfPages(key,rec)); return {row,pages}; });
+  const base=list.map(row=>{ const rec=row?buildRec(row,INS.defs):null; const pages=[]; for(let i=0;i<n;i++) pages.push(...xfPages(key,rec)); if(rec&&key==='s1'&&$('ct_on')&&$('ct_on').checked) pages.push(...insContract(rec,Math.max(1,Math.min(5,+$('c_ict').value||1)))); return {row,pages}; });
   INS.att.on=$('att_on').checked; const useAtt=INS.att.on && !!INS.att.files && targets.length>0;
   let note=`البيانات بتتسحب من «الجدول الأساسي» (${INS.rows.length} موظف). `;
   if(!INS.rows.length) note='مفيش موظفين لسه — ارفع ملف الموظفين من «استيراد الموظفين». ';
@@ -9923,7 +9937,7 @@ document.addEventListener('change',e=>{
   const t=e.target;
   if(['c_ak','c_kn','c_ct','c_po','k_dx'].includes(t.id)) buildHiring();
   if(['r_rq','r_rf','r_er','r_ho','r_cl','k_dx_r'].includes(t.id)) buildResign();
-  if(t.id==='c_ins'||t.id==='c_att'||t.id==='att_on') renderInsForm();
+  if(t.id==='c_ins'||t.id==='c_att'||t.id==='att_on'||t.id==='ct_on'||t.id==='c_ict') renderInsForm();
   if(t.name==='ins_mode'){ INS.mode=t.value; insModeUI(); renderInsForm(); }
   if(t.id==='att_dir'&&t.files.length){ attUseFileList(t.files); t.value=''; }
   if(t.id==='emp_pick') pickEmp();
