@@ -441,12 +441,12 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
           <div class="fld"><label for="in_rmode">خط السير / السكن</label><select id="in_rmode" style="width:100%;font:inherit;font-size:15px;padding:8px 10px;border:1.5px solid #c3c6cf;border-radius:6px;background:#fff"><option value="">بدون</option><option value="line">خط سير</option><option value="house">السكن (تسكين في الشقق)</option></select>
             <input type="text" id="in_route" list="in_route_dl" autocomplete="off" placeholder="اكتب للبحث في خطوط السير المسجّلة…" hidden style="margin-top:6px"><datalist id="in_route_dl"></datalist><div class="hint" id="h_route"></div></div>
         </div>
-        <div id="ct_box" style="margin:10px 0;padding:10px 12px;border:1.5px solid #c9a227;border-radius:10px;background:#fffdf5"><b style="font-size:13.5px">📝 بيانات العقد (تتملى يدويًا قبل الطباعة — وبتظهر في كل نسخ العقد)</b>
+        <div id="ct_box" style="margin:10px 0;padding:10px 12px;border:1.5px solid #c9a227;border-radius:10px;background:#fffdf5"><b style="font-size:13.5px">📝 بيانات العقد (للأدمن فقط — تتملى يدويًا وبتظهر في كل نسخ العقد)</b>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:8px">
             <div class="fld"><label for="cin_date">تاريخ تحرير العقد</label><input type="date" id="cin_date"></div>
             <div class="fld"><label for="cin_day">اليوم (تلقائي من التاريخ — أو اكتبه)</label><input type="text" id="cin_day" autocomplete="off"></div>
-            <div class="fld"><label for="cin_job">الوظيفة في العقد</label><input type="text" id="cin_job" autocomplete="off" placeholder="فاضية = نفس وظيفة الموظف"></div>
-            <div class="fld"><label for="cin_start">تاريخ بداية العقد</label><input type="date" id="cin_start"><div class="hint">فاضي = تاريخ مباشرة العمل</div></div>
+            <div class="fld"><label for="cin_job">الوظيفة في العقد</label><input type="text" id="cin_job" autocomplete="off" placeholder="اكتب الوظيفة"></div>
+            <div class="fld"><label for="cin_start">تاريخ بداية العقد</label><input type="date" id="cin_start"></div>
             <div class="fld"><label for="cin_end">تاريخ نهاية العقد</label><input type="date" id="cin_end"><div class="hint">فاضي = بعد سنة من البداية</div></div>
             <div class="fld"><label for="cin_sal">الراتب الشهري</label><input type="text" id="cin_sal" autocomplete="off" placeholder="مثال: 6000 جنيه"></div>
             <div class="fld"><label for="cin_notice">مدة الإخطار (شهر) — «بمدة لا تقل عن ( ) شهر»</label><input type="text" id="cin_notice" autocomplete="off" placeholder="مثال: 2"></div>
@@ -2543,7 +2543,7 @@ function onHInput(){
   { const g=id=>($(id)?$(id).value:'').trim(), fd=v=>v?v.split('-').reverse().join(' / '):'';
     V.ciD=g('cin_date'); V.ciDay=g('cin_day'); V.ciJob=g('cin_job'); V.ciS=g('cin_start'); V.ciE=g('cin_end'); V.ciSal=g('cin_sal');
     V.cdt=fd(V.ciD); V.cd=V.ciDay||(V.ciD?new Date(V.ciD+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long'}):'');
-    V.cj=V.ciJob||V.job; const st=V.ciS||(sd||''); V.cs=fd(st);
+    V.cj=V.ciJob; const st=V.ciS; V.cs=fd(st);
     V.ce=fd(V.ciE||(st?(()=>{ const d=new Date(st+'T12:00:00'); d.setFullYear(d.getFullYear()+1); d.setDate(d.getDate()-1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); })():''));
     V.csal=V.ciSal; V.ciN=g('cin_notice'); V.ciR=g('cin_refund'); V.cn=V.ciN; V.cr=V.ciR; }
   const words=V.name?V.name.split(' ').length:0;
@@ -2577,7 +2577,7 @@ function buildHiring(){
 }
 function mountHiring(){
   setLayout({panel:'pn_hiring',sheets:true}); rcUI('hiring'); hjInit(); rtInit();
-  [['acks','o_ak'],['kin','o_kn'],['contract','o_ct'],['policy','o_po']].forEach(([a,c])=>document.querySelector('.'+c).hidden=!can('hiring',a)); if($('ct_box')) $('ct_box').hidden=!can('hiring','contract'); if($('ctx_ad')) $('ctx_ad').hidden=!(ME&&ME.isAdmin);
+  [['acks','o_ak'],['kin','o_kn'],['contract','o_ct'],['policy','o_po']].forEach(([a,c])=>document.querySelector('.'+c).hidden=!can('hiring',a)); if($('ct_box')) $('ct_box').hidden=!(ME&&ME.isAdmin); if($('ctx_ad')) $('ctx_ad').hidden=!(ME&&ME.isAdmin);
   ctxWire(); buildHiring(); ctxLoad().then(()=>{ if(Object.keys(CTX.ov).length) buildHiring(); });
 }
 
