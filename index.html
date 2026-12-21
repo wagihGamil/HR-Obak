@@ -473,6 +473,7 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
           <label class="r_rf"><input type="checkbox" id="r_rf" checked> نموذج طلب الاستقالة (وزارة العمل)</label>
           <label class="r_er"><input type="checkbox" id="r_er" checked> إنهاء علاقة العمل بالتوافق</label>
           <label class="r_ho"><input type="checkbox" id="r_ho" checked> الاستلام والتسليم</label>
+          <label><input type="checkbox" id="r_s6"> استمارة 6 (التأمينات)</label><label>عدد نسخ استمارة 6 <input type="number" id="r_s6n" min="1" max="9" value="3" style="width:52px;font:inherit;padding:3px 5px;border:1.5px solid #c3c6cf;border-radius:6px"></label>
           <label><input type="checkbox" id="k_dx_r" checked> طباعة وش وظهر</label>
           <button class="btn" type="button" data-rc="new" title="يحفظ الحالي في السجل ويفتح استمارة فاضية">+ موظف جديد</button><button class="btn" type="button" data-rc="save">💾 حفظ في السجل</button><button class="btn" type="button" data-rc="open">📋 السجل</button><button class="btn" type="button" id="pq_send" title="يبعت الأوراق المفتوحة لكمبيوتر الطباعة">📲 إرسال للطباعة على الكمبيوتر</button><button class="btn" type="button" id="pq_st" title="شغّلها على الكمبيوتر اللي هيطبع">🖥 محطة الطباعة: إيقاف</button><span class="sp"></span><span class="cnt" id="cnt_r"></span>
           <button class="pbtn" type="button">طباعة كل الأوراق</button>
@@ -2590,6 +2591,7 @@ function buildResign(){
   if(on('r_rf','rf')) addDoc(out,A.rs.rf.map(fitPage),dx);
   if(on('r_er','er')) addDoc(out,A.rs.er.map(fitPage),dx);
   if(on('r_ho','ho')) addDoc(out,A.rs.hd.map(fitPage),dx);
+  if($('r_s6').checked){ const n=Math.max(1,Math.min(9,+$('r_s6n').value||3)); for(let i=0;i<n;i++) addDoc(out,xfPages('s6',null),dx); }
   renderSheets(out,'cnt_r',dx);
 }
 function mountResign(){
@@ -9936,7 +9938,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(['c_ak','c_kn','c_ct','c_po','k_dx'].includes(t.id)) buildHiring();
-  if(['r_rq','r_rf','r_er','r_ho','r_cl','k_dx_r'].includes(t.id)) buildResign();
+  if(['r_rq','r_rf','r_er','r_ho','r_cl','k_dx_r','r_s6','r_s6n'].includes(t.id)) buildResign();
   if(t.id==='c_ins'||t.id==='c_att'||t.id==='att_on'||t.id==='ct_on'||t.id==='c_ict') renderInsForm();
   if(t.name==='ins_mode'){ INS.mode=t.value; insModeUI(); renderInsForm(); }
   if(t.id==='att_dir'&&t.files.length){ attUseFileList(t.files); t.value=''; }
