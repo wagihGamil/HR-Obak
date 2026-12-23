@@ -1953,6 +1953,7 @@ const LocalBackend = {
   async idSet(id,data){ const o=LS.get('demo_id',{}); o[id]=JSON.parse(JSON.stringify(data)); LS.set('demo_id',o); },
   async idDel(id){ const o=LS.get('demo_id',{}); delete o[id]; LS.set('demo_id',o); },
   async rcList(col){ const o=LS.get('demo_rc_'+col,{}); return Object.keys(o).map(k=>({...o[k],id:k})); },
+  async rcDeep(col,id,patch){ const o=LS.get('demo_rc_'+col,{}); const dm=(a,b)=>{ Object.keys(b).forEach(k=>{ if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k])) dm(a[k],b[k]); else a[k]=JSON.parse(JSON.stringify(b[k])); }); return a; }; o[id]=dm(o[id]||{},patch); LS.set('demo_rc_'+col,o); },
   async rcMerge(col,id,patch){ const o=LS.get('demo_rc_'+col,{}); o[id]=Object.assign({},o[id]||{},JSON.parse(JSON.stringify(patch))); LS.set('demo_rc_'+col,o); },
   async rcSet(col,id,data){ const o=LS.get('demo_rc_'+col,{}); o[id]=JSON.parse(JSON.stringify(data)); LS.set('demo_rc_'+col,o); },
   async tkClear(uid,dry){ const o=LS.get('demo_rc_tasks',{}); let n=0; Object.values(o).forEach(t=>{ if((t.assignees||[]).includes(uid)){ n++; if(!dry) t.assignees=t.assignees.filter(x=>x!==uid); } }); if(!dry) LS.set('demo_rc_tasks',o); return n; },
@@ -2071,6 +2072,7 @@ const FirebaseBackend = {
   async idSet(id,data){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,'idCards',id),data); },
   async idDel(id){ const {Fs}=this.S; await Fs.deleteDoc(Fs.doc(this.db,'idCards',id)); },
   async rcList(col){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.collection(this.db,col)); return s.docs.map(d=>({...d.data(),id:d.id})); },
+  async rcDeep(col,id,patch){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,col,id),patch,{merge:true}); },
   async rcMerge(col,id,patch){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,col,id),patch,{merge:true}); },
   async rcSet(col,id,data){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,col,id),data); },
   async tkClear(uid,dry){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('assignees','array-contains',uid))); if(dry) return s.size; for(let i=0;i<s.docs.length;i+=400){ const b=Fs.writeBatch(this.db); s.docs.slice(i,i+400).forEach(d=>b.update(d.ref,{assignees:Fs.arrayRemove(uid)})); await b.commit(); } return s.size; },
@@ -2300,6 +2302,7 @@ const PERM = {
   attend:{label:'الحضور',acts:{view:'تسجيل حضور وانصراف بالوجه (من موبايله)',report:'عرض تقارير حضور كل الموظفين',edit:'الإعدادات: المواقع وبصمات الوجوه وربط المستخدمين'}},
   extlabor:{label:'حساب عمالة خارجية',acts:{view:'دخول المديول وعرض الحسابات',add:'إضافة أيام عمل',edit:'تعديل الأيام + التهيئة (المقاولين واليوميات)',delete:'حذف الأيام'}},
   memos:{label:'مذكرات داخلية',acts:{view:'عرض وطباعة المذكرات',edit:'تعديل وإعدادات التنبيه'}},
+  shifts:{label:'توزيع الورديات',acts:{view:'عرض التوزيع والخطة وطباعتها',edit:'رفع شيت الموظفين والتوزيع على الفرق وتعديل الإدارات'}},
   lockers:{label:'توزيع لوكرات الموظفين',acts:{view:'عرض التوزيع وطباعته',edit:'رفع بيانات الموظفين وتعديل الفئات وعدد اللوكرات'}},
   hrcost:{label:'تكاليف الموارد البشرية',acts:{view:'عرض الداش بورد والتقارير',edit:'رفع نطاق الرواتب وتغيير أساس الحساب'}},
   salsurvey:{label:'Salaries Survey (استبيان الرواتب)',acts:{view:'عرض لوحة التحليل وتحليل الوظائف',import:'استيراد ردود Google Forms من Excel',edit:'مراجعة البيانات وتصحيح الرواتب والإعدادات',delete:'حذف بيانات الاستبيان'}},
@@ -2342,6 +2345,7 @@ const ICONS={
   links:'<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   payrev:'<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg>',
   attend:'<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/></svg>',
+  shifts:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/><path d="M3 4l2 2M21 4l-2 2"/></svg>',
   memos:'<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg>',
   lockers:'<svg viewBox="0 0 24 24"><rect x="4" y="3" width="7" height="18" rx="1"/><rect x="13" y="3" width="7" height="18" rx="1"/><path d="M7.5 10v2M16.5 10v2"/></svg>',
   hrcost:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/><circle cx="19" cy="6" r="2.5"/></svg>',
@@ -2368,6 +2372,7 @@ const MODS={
   links:{title:'لينكات هامة',color:'linear-gradient(135deg,#1aa39a,#0b6b65)',subs:null},
   attend:{title:'الحضور',color:'linear-gradient(135deg,#1d7a4b,#0f4d2f)',subs:null},
   extlabor:{title:'حساب عمالة خارجية',color:'linear-gradient(135deg,#8a6d3b,#5a4220)',subs:null},
+  shifts:{title:'توزيع الورديات',color:'linear-gradient(135deg,#0e7490,#164e63)',subs:null},
   memos:{title:'مذكرات داخلية',color:'linear-gradient(135deg,#b45309,#78350f)',subs:null},
   lockers:{title:'توزيع لوكرات الموظفين',color:'linear-gradient(135deg,#475569,#1e293b)',subs:null},
   hrcost:{title:'تكاليف الموارد البشرية',color:'linear-gradient(135deg,#b45309,#7c2d12)',subs:[['dash','الداش بورد','view'],['ranges','نطاق الرواتب','view'],['shift','تكلفة الورديات','view'],['bus','تكلفة الباصات','view'],['ctc','مؤشرات CTC','view']]},
@@ -9802,7 +9807,131 @@ function hcPrint(){ const x=HC.last; if(!x) return; const {ms,PL,A}=x, R=HC.rep,
   kpPrintDoc('تكاليف الموارد البشرية',b); }
 
 
-const HOME_ORDER=['hiring','recruiting','kpis','custody','lockers','memos','salsurvey','insurance','resign','housing','cars','tasks','forms','links','payrev','payroll','attend','extlabor','hrcost','orgchart','idcard','users','buffet','stationery'];
+/* ================= توزيع الورديات: توزيع موظفي الإدارات التشغيلية على الفرق A/B/C (سحب وإفلات) ================= */
+const SF_DEF=[{n:'الإنتاج',k:['الانتاج']},{n:'الصيانة',k:['الصيانة']},{n:'مراقبة الجودة',k:['مراقبة الجودة']},{n:'توكيد الجودة',k:['تأكيد الجودة','توكيد الجودة']},{n:'المخازن',k:['المخازن']}];
+const SF={tab:'dist',emps:[],asg:{},cfg:{depts:null,start:'2026-12-21',days:31,pos:{A:0,B:8,C:4},sup:{}},dept:'',pdept:'',sel:new Set(),q:'',drag:null,busy:false};
+const SFC={A:'#1d6fd1',B:'#1b8a4b',C:'#d9780f'}, SFT=['A','B','C'];
+const sfCan=a=>can('shifts',a);
+const sfNorm=s=>lkNorm(String(s==null?'':s)).toLowerCase();
+const sfDepts=()=>(SF.cfg.depts&&SF.cfg.depts.length)?SF.cfg.depts:SF_DEF;
+function sfMatch(e){ const a=SF.asg[e.id]||{}; if(a.dp==='-') return ''; if(a.dp&&sfDepts().some(d=>d.n===a.dp)) return a.dp; const t=sfNorm(e.d); for(const d of sfDepts()){ if((d.k||[]).some(k=>k&&t.includes(sfNorm(k)))) return d.n; } return ''; }
+const sfDeptEmps=d=>SF.emps.filter(e=>sfMatch(e)===d);
+const sfTeamOf=e=>(SF.asg[e.id]&&SF.asg[e.id].t)||'';
+const sfFixed=e=>!!(SF.asg[e.id]&&SF.asg[e.id].f);
+const sfZoneOf=e=>{ const t=sfTeamOf(e); return t?(sfFixed(e)?t+'F':t):'pool'; };
+const sfAr=s=>String(s==null?'':s).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+function sfCss(){ if($('sff_css')) return; const s=document.createElement('style'); s.id='sff_css'; s.textContent=`
+#sfx h2{margin:0 0 6px;font-size:18px;color:var(--navy)}#sfx .sub{color:#667085;font-size:13px;margin-bottom:12px}#sfx .rhd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}#sfx .pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;margin-bottom:12px}#sfx label{display:block;font-size:12.5px;font-weight:600;margin-bottom:3px}#sfx .pg input,#sfx .pg select,#sfx .sfp2 input,#sfx .sfp2 select{font:inherit;padding:6px 8px;border:1.5px solid #c3c6cf;border-radius:6px;background:#fff;width:100%}
+#sfx .sfp{border:1.5px solid var(--line);background:#fff;border-radius:20px;padding:6px 14px;font:inherit;font-weight:800;cursor:pointer;margin:0 0 6px 6px}#sfx .sfp i{font-style:normal;background:#eef1f6;border-radius:10px;padding:0 7px;font-size:12px;margin-right:4px}#sfx .sfp.on{background:#1f2a44;color:#fff;border-color:#1f2a44}#sfx .sfp.on i{background:rgba(255,255,255,.2)}
+#sfx .sfg{display:grid;grid-template-columns:minmax(250px,1.1fr) repeat(3,minmax(230px,1fr));gap:10px;align-items:start}@media(max-width:1100px){#sfx .sfg{grid-template-columns:1fr 1fr}}@media(max-width:640px){#sfx .sfg{grid-template-columns:1fr}}
+#sfx .sfcol{border:2px solid var(--tc,#98a2b3);border-radius:12px;background:#fff;overflow:hidden}#sfx .sfch{background:var(--tc,#98a2b3);color:#fff;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;font-weight:800}#sfx .sfch span{font-size:12.5px;opacity:.95}
+#sfx .sfdz{min-height:60px;padding:4px}#sfx .sfdz.over{background:#fff8d6;outline:2px dashed var(--tc,#98a2b3);outline-offset:-4px}#sfx .sfdz:empty:before,#sfx .sfemp{color:#98a2b3;font-size:12.5px;text-align:center;padding:14px 6px;display:block}
+#sfx table.sft{width:100%;border-collapse:collapse;font-size:13px}#sfx table.sft td{border-bottom:1px solid #eef0f4;padding:3px 5px;vertical-align:middle}#sfx table.sft tr[draggable]{cursor:grab}#sfx table.sft tr.sel{background:#e7f0ff}#sfx table.sft tr.dg{opacity:.4}#sfx td.ix{width:22px;color:#98a2b3;text-align:center}
+#sfx .sfb{display:inline-flex;gap:2px;white-space:nowrap}#sfx .sfb button{border:0;border-radius:5px;width:21px;height:21px;font-size:11px;font-weight:800;color:#fff;cursor:pointer;padding:0}#sfx .sfb button:disabled{opacity:.25;cursor:default}#sfx .sfb .x{background:#98a2b3}
+#sfx .sffx{border-top:2px dashed var(--tc,#98a2b3);background:#f7faff}#sfx .sffx>b{display:flex;justify-content:space-between;padding:5px 10px;font-size:12.5px;color:var(--tc,#344054)}#sfx .sfsup{width:100%;border:0;border-bottom:1px solid #e4e7ec;padding:5px 10px;font:inherit;font-size:12.5px;background:#fafbfc}
+#sfx .sftool{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}#sfx .sfsm{font-size:12px;color:#667085}
+#sfx table.sfp2{width:100%;border-collapse:collapse;font-size:13px}#sfx table.sfp2 th,#sfx table.sfp2 td{border:1px solid #e4e7ec;padding:4px 7px;text-align:center}#sfx table.sfp2 th{background:#eef1f6}`; document.head.appendChild(s); }
+async function sfLoad(){ const L=await BE.rcList('shiftPlan'); const m=L.find(x=>x.id==='main')||{}; SF.emps=m.emps||[]; SF.asg=m.asg||{}; const c=m.cfg||{}; SF.cfg={depts:c.depts||null,start:c.start||'2026-12-21',days:+c.days||31,pos:Object.assign({A:0,B:8,C:4},c.pos||{}),sup:c.sup||{}}; SF.up=m.upAt||0; }
+async function mountShifts(){ setLayout({view:true}); sfCss(); SF.sel=new Set(); $('view').innerHTML='<div class="card muted">جارٍ التحميل…</div>';
+  try{ await sfLoad(); }catch(er){ $('view').innerHTML=`<div class="card" style="color:#c62828">${esc(authMsg(er))}</div>`; return; } sfRender(); }
+function sfTabs(){ const t=[{k:'dist',t:'توزيع الفرق',on:SF.tab==='dist'},{k:'plan',t:'خطة الورديات اليومية',on:SF.tab==='plan'}]; if(sfCan('edit')) t.push({k:'set',t:'⚙ الإدارات والبيانات',on:SF.tab==='set'}); hdrTabs(t,k=>{ SF.tab=k; sfRender(); }); }
+function sfRender(){ sfTabs(); const v=$('view'); if(!v) return; const sc=window.scrollY; v.innerHTML=`<div class="card" id="sfx">${SF.tab==='plan'?sfPlanHtml():SF.tab==='set'&&sfCan('edit')?sfSetHtml():sfDistHtml()}</div>`; window.scrollTo(0,sc); }
+const sfUpBtn=()=>sfCan('edit')?`<label class="btn" style="margin:0;cursor:pointer">⬆ رفع شيت الموظفين<input type="file" id="sf_file" accept=".xlsx,.xls,.xlsm,.csv" hidden></label>`:'';
+function sfRowHtml(e,i,zone){ const z=zone, ed=sfCan('edit'); const bt=ed?`<span class="sfb">${SFT.map(t=>`<button type="button" data-sfm="${t}" data-eid="${esc(e.id)}" style="background:${SFC[t]}" ${z===t?'disabled':''} title="نقل لفريق ${t}">${t}</button>`).join('')}${z!=='pool'?`<button type="button" class="x" data-sfm="pool" data-eid="${esc(e.id)}" title="رجوع لغير الموزعين">✕</button>`:''}</span>`:'';
+  return `<tr ${ed?'draggable="true"':''} data-eid="${esc(e.id)}" class="${SF.sel.has(e.id)?'sel':''}"><td class="ix">${i+1}</td><td><b>${esc(e.n)}</b><div class="sfsm">${esc(e.p||'')}${e.code?' • '+esc(e.code):''}</div></td><td>${bt}</td></tr>`; }
+const sfZone=(zone,L)=>`<div class="sfdz" data-zone="${zone}">${L.length?`<table class="sft"><tbody>${L.map((e,i)=>sfRowHtml(e,i,zone)).join('')}</tbody></table>`:'<span class="sfemp">اسحب الموظفين هنا</span>'}</div>`;
+function sfDistHtml(){ const D=sfDepts(); if(!SF.dept||!D.some(d=>d.n===SF.dept)) SF.dept=D[0].n; const ed=sfCan('edit');
+  if(!SF.emps.length) return `<div class="rhd"><div><h2>توزيع الورديات</h2><div class="sub">ارفع شيت الموظفين (اسم الموظف، القسم، المنصب الوظيفي …) وهيظهر لك موظفين الإدارات التشغيلية علشان توزعهم على الفرق A وB وC.</div></div>${sfUpBtn()}</div>${ed?'':'<div class="muted">لسه مفيش بيانات موظفين مرفوعة.</div>'}`;
+  const E=sfDeptEmps(SF.dept), q=sfNorm(SF.q), pool=E.filter(e=>!sfTeamOf(e)&&(!q||sfNorm(e.n+' '+(e.p||'')).includes(q))).sort((a,b)=>String(a.p).localeCompare(String(b.p),'ar')||a.n.localeCompare(b.n,'ar'));
+  const pills=D.map(d=>{ const L=sfDeptEmps(d.n); return `<button type="button" class="sfp${d.n===SF.dept?' on':''}" data-sfd="${esc(d.n)}">${esc(d.n)} <i>${L.filter(sfTeamOf).length}/${L.length}</i></button>`; }).join('');
+  const team=t=>{ const L=E.filter(e=>sfTeamOf(e)===t), R=L.filter(e=>!sfFixed(e)), F=L.filter(sfFixed), sup=((SF.cfg.sup||{})[SF.dept]||{})[t]||''; const so=a=>a.sort((x,y)=>x.n.localeCompare(y.n,'ar'));
+    return `<div class="sfcol" style="--tc:${SFC[t]}"><div class="sfch"><span>${R.length+F.length} موظف</span><b>الفريق ${t}</b></div><input class="sfsup" data-sfsup="${t}" value="${esc(sup)}" placeholder="مشرف الفريق" ${ed?'':'disabled'}>${sfZone(t,so(R))}<div class="sffx"><b><span>${F.length}</span><span>ثابتات على الوردية الأولى (صباحي دايمًا)</span></b>${sfZone(t+'F',so(F))}</div></div>`; };
+  const un=SF.emps.filter(e=>!sfMatch(e));
+  const unH=un.length?`<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:800">موظفين مش داخلين في أي إدارة من الإدارات دي (${un.length}) — اضغط للعرض وتصنيف أي حد يدويًا</summary><table class="sfp2" style="margin-top:6px"><thead><tr><th>الاسم</th><th>القسم</th><th>المنصب</th><th>الإدارة</th></tr></thead><tbody>${un.map(e=>{ const a=SF.asg[e.id]||{}; return `<tr><td>${esc(e.n)}</td><td>${esc(e.d||'')}</td><td>${esc(e.p||'')}</td><td>${ed?`<select data-sfdp="${esc(e.id)}"><option value="">${a.dp==='-'?'— مستبعد —':'— غير مصنف —'}</option>${D.map(d=>`<option>${esc(d.n)}</option>`).join('')}${a.dp==='-'?'':'<option value="-">استبعاد</option>'}</select>`:''}</td></tr>`; }).join('')}</tbody></table></details>`:'';
+  return `<div class="rhd"><div><h2>توزيع الورديات</h2><div class="sub">اسحب الموظف من «غير موزعين» وسيبه على الفريق (A/B/C)، أو اضغط زرار الفريق اللي على الصف. اضغط على الصف لتحديد أكتر من موظف وسحبهم مع بعض. التعديلات بتتحفظ تلقائيًا.</div></div><div style="display:flex;gap:6px;flex-wrap:wrap">${ed?'<button class="btn" id="sf_auto" type="button">⚖ توزيع تلقائي للمتبقين</button><button class="btn" id="sf_clr" type="button">↺ إفراغ الإدارة</button>':''}<button class="btn" id="sf_prt" type="button">🖨 طباعة</button><button class="btn" id="sf_xl" type="button">تصدير Excel</button>${sfUpBtn()}</div></div>
+<div style="margin:8px 0">${pills}</div>
+<div class="sfg"><div class="sfcol" style="--tc:#667085"><div class="sfch"><span>${pool.length} موظف</span><b>غير موزعين</b></div><input class="sfsup" id="sf_q" value="${esc(SF.q)}" placeholder="بحث بالاسم أو الوظيفة"><div class="sfdz" data-zone="pool" style="max-height:640px;overflow:auto">${pool.length?`<table class="sft"><tbody>${pool.map((e,i)=>sfRowHtml(e,i,'pool')).join('')}</tbody></table>`:`<span class="sfemp">${E.length?'كل الموظفين اتوزعوا ✓':'مفيش موظفين في الإدارة دي'}</span>`}</div></div>${SFT.map(team).join('')}</div>${unH}`; }
+/* ---- حفظ النقل ---- */
+async function sfMove(ids,zone){ if(!sfCan('edit')||!ids.length) return; const patch={}, old={}; const t=zone==='pool'?'':zone[0], f=zone.length===2?1:0;
+  ids.forEach(id=>{ old[id]=SF.asg[id]?{...SF.asg[id]}:null; SF.asg[id]=Object.assign({},SF.asg[id],{t,f}); patch[id]={t,f}; }); SF.sel.clear(); sfRender();
+  try{ await BE.rcDeep('shiftPlan','main',{asg:patch}); }catch(e){ ids.forEach(id=>{ if(old[id]) SF.asg[id]=old[id]; else delete SF.asg[id]; }); sfRender(); toast(authMsg(e),true); } }
+function sfAuto(){ const E=sfDeptEmps(SF.dept), pool=E.filter(e=>!sfTeamOf(e)); if(!pool.length){ toast('مفيش موظفين متبقيين',true); return; }
+  const cnt={A:0,B:0,C:0}, pc={}; E.filter(e=>sfTeamOf(e)&&!sfFixed(e)).forEach(e=>{ const t=sfTeamOf(e); cnt[t]++; pc[e.p||'']=pc[e.p||'']||{A:0,B:0,C:0}; pc[e.p||''][t]++; });
+  pool.sort((a,b)=>String(a.p).localeCompare(String(b.p),'ar')||a.n.localeCompare(b.n,'ar')); const by={A:[],B:[],C:[]};
+  pool.forEach(e=>{ const k=e.p||''; pc[k]=pc[k]||{A:0,B:0,C:0}; const t=SFT.slice().sort((x,y)=>pc[k][x]-pc[k][y]||cnt[x]-cnt[y]||x.localeCompare(y))[0]; pc[k][t]++; cnt[t]++; by[t].push(e.id); });
+  if(!confirm('توزيع '+pool.length+' موظف متبقي على الفرق بالتساوي (مع توزيع كل وظيفة على الفرق الثلاثة)؟ تقدر تعدّل بعدها.')) return;
+  const patch={}; SFT.forEach(t=>by[t].forEach(id=>{ SF.asg[id]=Object.assign({},SF.asg[id],{t,f:0}); patch[id]={t,f:0}; })); sfRender(); BE.rcDeep('shiftPlan','main',{asg:patch}).then(()=>toast('اتوزعوا ✓')).catch(e=>toast(authMsg(e),true)); }
+function sfClear(){ const E=sfDeptEmps(SF.dept).filter(sfTeamOf); if(!E.length){ toast('مفيش موظفين موزعين',true); return; } if(!confirm('إرجاع '+E.length+' موظف في إدارة «'+SF.dept+'» لقائمة غير الموزعين؟')) return; sfMove(E.map(e=>e.id),'pool'); }
+/* ---- رفع شيت الموظفين ---- */
+function sfHash(s){ let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))>>>0; return h.toString(36); }
+async function sfUpload(file){ try{ await loadXLSX(); const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true}); const A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+    let hi=A.slice(0,8).findIndex(r=>r.some(c=>/اسم/.test(sfNorm(c)))); if(hi<0){ toast('مش لاقي عمود «اسم الموظف» في الشيت',true); return; }
+    const H=A[hi].map(sfNorm), col=f=>H.findIndex(h=>f.some(w=>h.includes(w))); const c={n:col(['اسم']),d:col(['قسم','اداره']),p:col(['منصب','وظيف','مسمي']),ph:col(['هاتف','موبايل','محمول']),dt:col(['تاريخ']),code:col(['zk','كود','رقم وظيف'])};
+    if(c.d<0){ toast('مش لاقي عمود «القسم» في الشيت',true); return; }
+    const seen={}, emps=[]; A.slice(hi+1).forEach(r=>{ const n=String(r[c.n]==null?'':r[c.n]).trim(); if(!n) return; let k=sfNorm(n); seen[k]=(seen[k]||0)+1; const id='e'+sfHash(k+(seen[k]>1?'#'+seen[k]:''));
+      let ph=c.ph>=0?sfAr(r[c.ph]).replace(/\s/g,''):''; if(/^20(1\d{9})$/.test(ph)) ph='0'+ph.slice(2); else if(/^1\d{9}$/.test(ph)) ph='0'+ph; let dt=c.dt>=0?r[c.dt]:''; if(dt instanceof Date&&!isNaN(dt)) dt=String(dt.getDate()).padStart(2,'0')+'/'+String(dt.getMonth()+1).padStart(2,'0')+'/'+dt.getFullYear(); else dt=String(dt||'');
+      emps.push({id,n,d:String(c.d>=0?r[c.d]:'').trim(),p:String(c.p>=0?r[c.p]:'').trim(),ph,dt,code:c.code>=0?String(r[c.code]||'').trim():''}); });
+    if(!emps.length){ toast('الشيت فاضي',true); return; }
+    const old=new Set(SF.emps.map(e=>e.id)), nw=new Set(emps.map(e=>e.id)), added=emps.filter(e=>!old.has(e.id)).length, gone=SF.emps.filter(e=>!nw.has(e.id)).length;
+    if(!confirm('رفع '+emps.length+' موظف'+(SF.emps.length?'\nجداد: '+added+' — اتشالوا (مش في الشيت): '+gone+'\nالتوزيع الحالي للموظفين اللي لسه موجودين هيتحفظ.':''))) return;
+    const asg={}; emps.forEach(e=>{ if(SF.asg[e.id]) asg[e.id]=SF.asg[e.id]; });
+    await BE.rcSet('shiftPlan','main',{emps,asg,cfg:SF.cfg,upAt:Date.now(),upBy:(ME&&(ME.name||ME.email))||''}); SF.emps=emps; SF.asg=asg; SF.up=Date.now(); sfRender(); toast('اتحمّل '+emps.length+' موظف ✓');
+  }catch(e){ toast('تعذّر الرفع: '+(e.message||authMsg(e)),true); } }
+/* ---- خطة الورديات اليومية ---- */
+const sfDt=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(), SF_DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const sfSt=(t,i)=>{ const p=(((+SF.cfg.pos[t]||0)+i)%12+12)%12; return p<4?'M':(p>=6&&p<=9)?'E':'R'; };
+function sfPlanRows(depts){ const E=SF.emps.filter(e=>depts.includes(sfMatch(e))); const reg={},fx={}; SFT.forEach(t=>{ reg[t]=E.filter(e=>sfTeamOf(e)===t&&!sfFixed(e)).length; fx[t]=E.filter(e=>sfTeamOf(e)===t&&sfFixed(e)).length; });
+  const s=new Date(SF.cfg.start+'T00:00:00'); if(isNaN(s)) return []; const out=[]; for(let i=0;i<Math.max(1,Math.min(120,SF.cfg.days||31));i++){ const d=new Date(s); d.setDate(d.getDate()+i); const M=SFT.find(t=>sfSt(t,i)==='M'), Ev=SFT.find(t=>sfSt(t,i)==='E'), R=SFT.find(t=>sfSt(t,i)==='R'); out.push({day:SF_DAYS[d.getDay()],date:sfDt(d),M,E:Ev,R,nm:(M?reg[M]+fx[M]:0)+(Ev?fx[Ev]:0),ne:Ev?reg[Ev]:0}); } return out; }
+function sfPlanHtml(){ const D=sfDepts(); if(SF.pdept!=='*'&&!D.some(d=>d.n===SF.pdept)) SF.pdept='*'; const dd=SF.pdept==='*'?D.map(d=>d.n):[SF.pdept], rows=sfPlanRows(dd), ed=sfCan('edit');
+  const tc=t=>t?`<span style="color:#fff;background:${SFC[t]};border-radius:6px;padding:1px 9px;font-weight:800">${t}</span>`:'—';
+  return `<div class="rhd"><div><h2>خطة الورديات اليومية</h2><div class="sub">دورة 12 يوم لكل فريق: 4 أيام صباحي، يومين راحة، 4 أيام مسائي، يومين راحة. الثابتات على الوردية الأولى بيشتغلوا صباحي دايمًا في أيام شغل فريقهم.</div></div><button class="btn" id="sf_pprt" type="button">🖨 طباعة</button></div>
+<div class="pg"><div><label>الإدارة</label><select id="sf_pd"><option value="*">كل الإدارات</option>${D.map(d=>`<option ${d.n===SF.pdept?'selected':''}>${esc(d.n)}</option>`).join('')}</select></div><div><label>بداية الخطة</label><input type="date" id="sf_st" value="${esc(SF.cfg.start)}" ${ed?'':'disabled'}></div><div><label>عدد الأيام</label><input type="number" id="sf_dn" min="1" max="120" value="${SF.cfg.days}" ${ed?'':'disabled'}></div>
+<div><label>موضع بدء الفرق في الدورة (0–11)</label><div style="display:flex;gap:6px">${SFT.map(t=>`<span style="display:flex;align-items:center;gap:3px"><b style="color:${SFC[t]}">${t}</b><input type="number" min="0" max="11" data-sfpos="${t}" value="${SF.cfg.pos[t]}" style="width:56px" ${ed?'':'disabled'}></span>`).join('')}</div></div></div>
+<div class="sfsm" style="margin:4px 0 8px">موضع البدء: من 0 إلى 3 صباحي، 4 و5 راحة، من 6 إلى 9 مسائي، 10 و11 راحة (نفس شيت خطة الورديات: A=0 وB=8 وC=4).</div>
+<div style="overflow:auto"><table class="sfp2"><thead><tr><th>اليوم</th><th>التاريخ</th><th>الوردية الأولى (صباحية)</th><th>الوردية الثانية (مسائية)</th><th>الراحة</th><th>العاملون صباحًا</th><th>العاملون مساءً</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.day}</td><td>${r.date}</td><td>${tc(r.M)}</td><td>${tc(r.E)}</td><td>${tc(r.R)}</td><td><b>${r.nm}</b></td><td><b>${r.ne}</b></td></tr>`).join('')||'<tr><td colspan="7">حدد تاريخ بداية صحيح</td></tr>'}</tbody></table></div>`; }
+/* ---- الإعدادات ---- */
+function sfSetHtml(){ const D=sfDepts(); return `<div class="rhd"><div><h2>الإدارات والبيانات</h2><div class="sub">كل إدارة بيتحدد موظفينها من القسم المكتوب في شيت الموظفين: لو القسم فيه أي كلمة من «كلمات المطابقة» الموظف بيدخل الإدارة دي. اكتب الكلمات مفصولة بفاصلة.</div></div>${sfUpBtn()}</div>
+<div class="muted" style="margin:6px 0">${SF.emps.length?`الشيت المرفوع: ${SF.emps.length} موظف${SF.up?' — آخر رفع '+sfDt(new Date(SF.up)):''}`:'لسه مفيش شيت موظفين مرفوع'}</div>
+<table class="sfp2"><thead><tr><th>اسم الإدارة</th><th>كلمات المطابقة مع القسم</th><th>موظفين مطابقين</th><th></th></tr></thead><tbody>${D.map((d,i)=>`<tr><td><input data-sfdn="${i}" value="${esc(d.n)}" style="width:100%"></td><td><input data-sfdk="${i}" value="${esc((d.k||[]).join('، '))}" style="width:100%"></td><td>${sfDeptEmps(d.n).length}</td><td><button class="btn sm" type="button" data-sfdel="${i}">حذف</button></td></tr>`).join('')}</tbody></table>
+<div style="display:flex;gap:6px;margin-top:8px"><button class="btn" id="sf_add" type="button">+ إدارة</button><button class="btn pri" id="sf_sv" type="button">حفظ الإدارات</button><button class="btn" id="sf_rs" type="button">استرجاع الإدارات الافتراضية</button></div>`; }
+function sfReadDepts(){ const N=[...document.querySelectorAll('#sfx [data-sfdn]')], K=[...document.querySelectorAll('#sfx [data-sfdk]')]; return N.map((n,i)=>({n:n.value.trim(),k:K[i].value.split(/[,،]/).map(x=>x.trim()).filter(Boolean)})).filter(d=>d.n); }
+async function sfSaveDepts(L){ const nm=L.map(d=>d.n); if(new Set(nm).size!==nm.length){ toast('اسم إدارة متكرر',true); return false; } try{ await BE.rcDeep('shiftPlan','main',{cfg:{depts:L}}); SF.cfg.depts=L; return true; }catch(e){ toast(authMsg(e),true); return false; } }
+async function sfCfg(p){ try{ await BE.rcDeep('shiftPlan','main',{cfg:p}); }catch(e){ toast(authMsg(e),true); } }
+/* ---- طباعة وتصدير ---- */
+function sfPrint(all){ const D=all?sfDepts():[sfDepts().find(d=>d.n===SF.dept)]; let body=''; D.forEach((d,di)=>{ const E=sfDeptEmps(d.n); if(!E.length) return; const sup=(SF.cfg.sup||{})[d.n]||{};
+    const tb=t=>{ const L=E.filter(e=>sfTeamOf(e)===t), R=L.filter(e=>!sfFixed(e)), F=L.filter(sfFixed); const rows=a=>a.sort((x,y)=>x.n.localeCompare(y.n,'ar')).map((e,i)=>`<tr><td class="c">${i+1}</td><td>${esc(e.n)}</td><td class="c">${esc(e.code||'')}</td><td>${esc(e.p||'')}</td></tr>`).join('');
+      return `<div style="flex:1"><h3>الفريق ${t} — ${R.length+F.length} موظف${sup[t]?'<br><small>المشرف: '+esc(sup[t])+'</small>':''}</h3><table><thead><tr><th style="width:7mm">م</th><th>الاسم</th><th style="width:15mm">الرقم الوظيفي</th><th>الوظيفة</th></tr></thead><tbody>${rows(R)||'<tr><td colspan="4" class="c">—</td></tr>'}</tbody></table>${F.length?`<h3 style="font-size:10pt">ثابتات على الوردية الأولى (${F.length})</h3><table><tbody>${rows(F)}</tbody></table>`:''}</div>`; };
+    const un=E.filter(e=>!sfTeamOf(e)); body+=`<div style="${body?'break-before:page':''}"><h1>توزيع موظفي ${/^إدارة/.test(d.n)?'':'إدارة '}${esc(d.n)} على الفرق</h1><div style="display:flex;gap:4mm;align-items:flex-start;font-size:9pt">${SFT.map(tb).join('')}</div>${un.length?`<p style="font-size:9pt"><b>غير موزعين (${un.length}):</b> ${un.map(e=>esc(e.n)).join('، ')}</p>`:''}</div>`; });
+  if(!body){ toast('مفيش موظفين للطباعة',true); return; } kpPrintDoc('توزيع الورديات',body,true); }
+async function sfXls(){ await loadXLSX(); const wb=XLSX.utils.book_new(); const H=['الفريق','م','اسم الموظف','الرقم الوظيفي','الوظيفة','القسم','الهاتف','تاريخ أول عقد','ثابتة على الوردية الأولى'];
+  sfDepts().forEach(d=>{ const E=sfDeptEmps(d.n); if(!E.length) return; const A=[H]; SFT.concat(['']).forEach(t=>{ E.filter(e=>sfTeamOf(e)===t).sort((x,y)=>x.n.localeCompare(y.n,'ar')).forEach((e,i)=>A.push([t?'الفريق '+t:'غير موزع',i+1,e.n,e.code||'',e.p||'',e.d||'',e.ph||'',e.dt||'',sfFixed(e)?'نعم':''])); }); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(A),d.n.slice(0,31).replace(/[\\\/\?\*\[\]:]/g,' ')); });
+  if(!wb.SheetNames.length){ toast('مفيش بيانات للتصدير',true); return; } XLSX.writeFile(wb,'توزيع_الورديات.xlsx'); }
+function sfPlanPrint(){ const D=sfDepts(), dd=SF.pdept==='*'?D.map(d=>d.n):[SF.pdept], rows=sfPlanRows(dd); if(!rows.length){ toast('حدد تاريخ بداية صحيح',true); return; }
+  kpPrintDoc('خطة الورديات اليومية',`<h1>خطة الورديات اليومية — ${SF.pdept==='*'?'كل الإدارات التشغيلية':esc(SF.pdept)}</h1><table><thead><tr><th>اليوم</th><th>التاريخ</th><th>الوردية الأولى (صباحية)</th><th>الوردية الثانية (مسائية)</th><th>الراحة</th><th>العاملون صباحًا</th><th>العاملون مساءً</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="c">${r.day}</td><td class="c">${r.date}</td><td class="c">الفريق ${r.M}</td><td class="c">الفريق ${r.E}</td><td class="c">الفريق ${r.R}</td><td class="c">${r.nm}</td><td class="c">${r.ne}</td></tr>`).join('')}</tbody></table>`,true); }
+/* ---- أحداث (سحب وإفلات + نقر) ---- */
+(function(){ const on=(ev,fn)=>document.addEventListener(ev,e=>{ if(CUR.mod==='shifts'&&e.target.closest&&e.target.closest('#sfx')) fn(e); });
+  on('dragstart',e=>{ const tr=e.target.closest('tr[data-eid]'); if(!tr||!sfCan('edit')) return; const id=tr.dataset.eid; SF.drag=(SF.sel.has(id)?[...SF.sel]:[id]); try{ e.dataTransfer.setData('text/plain',id); e.dataTransfer.effectAllowed='move'; }catch(_){} setTimeout(()=>SF.drag&&SF.drag.forEach(x=>{ const r=document.querySelector('#sfx tr[data-eid="'+x.replace(/"/g,'')+'"]'); if(r) r.classList.add('dg'); }),0); });
+  on('dragend',()=>{ SF.drag=null; document.querySelectorAll('#sfx .dg,#sfx .over').forEach(x=>x.classList.remove('dg','over')); });
+  on('dragover',e=>{ const z=e.target.closest('[data-zone]'); if(!z||!SF.drag) return; e.preventDefault(); document.querySelectorAll('#sfx .over').forEach(x=>{ if(x!==z) x.classList.remove('over'); }); z.classList.add('over'); });
+  on('drop',e=>{ const z=e.target.closest('[data-zone]'); if(!z||!SF.drag) return; e.preventDefault(); const ids=SF.drag; SF.drag=null; sfMove(ids,z.dataset.zone); });
+  on('click',e=>{ const t=e.target;
+    const m=t.closest('[data-sfm]'); if(m){ const id=m.dataset.eid; sfMove(SF.sel.has(id)?[...SF.sel]:[id],m.dataset.sfm); return; }
+    const p=t.closest('[data-sfd]'); if(p){ SF.dept=p.dataset.sfd; SF.sel.clear(); sfRender(); return; }
+    const tr=t.closest('tr[data-eid]'); if(tr&&!t.closest('button')&&sfCan('edit')){ const id=tr.dataset.eid; if(SF.sel.has(id)) SF.sel.delete(id); else SF.sel.add(id); tr.classList.toggle('sel'); return; }
+    if(t.closest('#sf_auto')) sfAuto(); else if(t.closest('#sf_clr')) sfClear(); else if(t.closest('#sf_prt')) sfPrint(confirm('طباعة كل الإدارات؟ (موافق = كل الإدارات، إلغاء = الإدارة الحالية بس)')); else if(t.closest('#sf_xl')) sfXls(); else if(t.closest('#sf_pprt')) sfPlanPrint();
+    else if(t.closest('#sf_add')){ const L=sfReadDepts(); L.push({n:'إدارة جديدة '+(L.length+1),k:[]}); SF.cfg.depts=L; sfRender(); }
+    else if(t.closest('[data-sfdel]')){ const i=+t.closest('[data-sfdel]').dataset.sfdel, L=sfReadDepts(); if(!confirm('حذف الإدارة «'+L[i].n+'» من القائمة؟ (التوزيع المحفوظ للموظفين مش هيتمسح)')) return; L.splice(i,1); SF.cfg.depts=L; sfRender(); }
+    else if(t.closest('#sf_sv')){ const L=sfReadDepts(); if(!L.length){ toast('لازم إدارة واحدة على الأقل',true); return; } sfSaveDepts(L).then(ok=>{ if(ok){ toast('اتحفظت الإدارات ✓'); sfRender(); } }); }
+    else if(t.closest('#sf_rs')){ if(confirm('استرجاع الإدارات الخمسة الافتراضية؟')) sfSaveDepts(SF_DEF.map(d=>({n:d.n,k:[...d.k]}))).then(ok=>{ if(ok) sfRender(); }); } });
+  on('change',e=>{ const t=e.target;
+    if(t.id==='sf_file'){ const f=t.files[0]; t.value=''; if(f) sfUpload(f); }
+    else if(t.dataset.sfsup){ const d=SF.dept; SF.cfg.sup=SF.cfg.sup||{}; SF.cfg.sup[d]=Object.assign({},SF.cfg.sup[d],{[t.dataset.sfsup]:t.value.trim()}); sfCfg({sup:{[d]:{[t.dataset.sfsup]:t.value.trim()}}}); }
+    else if(t.dataset.sfdp!==undefined){ const id=t.dataset.sfdp, v=t.value; SF.asg[id]=Object.assign({},SF.asg[id],{dp:v,t:'',f:0}); sfRender(); BE.rcDeep('shiftPlan','main',{asg:{[id]:{dp:v,t:'',f:0}}}).catch(er=>toast(authMsg(er),true)); }
+    else if(t.id==='sf_pd'){ SF.pdept=t.value; sfRender(); } else if(t.id==='sf_st'){ if(t.value){ SF.cfg.start=t.value; sfCfg({start:t.value}); sfRender(); } } else if(t.id==='sf_dn'){ SF.cfg.days=Math.max(1,Math.min(120,+t.value||31)); sfCfg({days:SF.cfg.days}); sfRender(); }
+    else if(t.dataset.sfpos){ const v=Math.max(0,Math.min(11,Math.round(+t.value||0))); SF.cfg.pos[t.dataset.sfpos]=v; sfCfg({pos:{[t.dataset.sfpos]:v}}); sfRender(); } });
+  on('input',e=>{ if(e.target.id==='sf_q'){ SF.q=e.target.value; const pos=e.target.selectionStart; sfRender(); const q=$('sf_q'); if(q){ q.focus(); try{ q.setSelectionRange(pos,pos); }catch(_){} } } }); })();
+
+const HOME_ORDER=['hiring','recruiting','kpis','custody','lockers','shifts','memos','salsurvey','insurance','resign','housing','cars','tasks','forms','links','payrev','payroll','attend','extlabor','hrcost','orgchart','idcard','users','buffet','stationery'];
 const DT={items:[],tm:null,day:''};
 const dtDay=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 const dtHour=()=>parseInt(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',hour12:false}).format(new Date()),10)%24;
@@ -9879,7 +10008,7 @@ function openModule(m,sub){
   $('adm').hidden=true; $('mod').hidden=false;
   const subs=MODS[m].subs?MODS[m].subs.filter(s=>can(m,s[2])):[];
   $('subnav').innerHTML=subs.map(s=>`<a data-sub="${s[0]}" href="#/${m}/${s[0]}">${s[1]}</a>`).join('');
-  if(m==='hiring') mountHiring(); else if(m==='resign') mountResign(); else if(m==='memos') mountMemos(); else if(m==='insurance') mountInsurance(sub); else if(m==='users') mountUsers(); else if(m==='forms') mountForms(); else if(m==='links') mountLinks(); else if(m==='payrev') mountPayRev(sub); else if(m==='extlabor') mountExtLabor(); else if(m==='payroll') mountPayroll(); else if(m==='recruiting') mountRecruiting(); else if(m==='kpis') mountKpis(); else if(m==='custody') mountCustody(); else if(m==='salsurvey') mountSalSurvey(); else if(m==='lockers') mountLockers(); else if(m==='hrcost') mountHrCost(sub); else if(m==='attend') mountAttend(); else if(m==='orgchart') mountOrg(); else if(m==='idcard') mountID();
+  if(m==='hiring') mountHiring(); else if(m==='resign') mountResign(); else if(m==='memos') mountMemos(); else if(m==='shifts') mountShifts(); else if(m==='insurance') mountInsurance(sub); else if(m==='users') mountUsers(); else if(m==='forms') mountForms(); else if(m==='links') mountLinks(); else if(m==='payrev') mountPayRev(sub); else if(m==='extlabor') mountExtLabor(); else if(m==='payroll') mountPayroll(); else if(m==='recruiting') mountRecruiting(); else if(m==='kpis') mountKpis(); else if(m==='custody') mountCustody(); else if(m==='salsurvey') mountSalSurvey(); else if(m==='lockers') mountLockers(); else if(m==='hrcost') mountHrCost(sub); else if(m==='attend') mountAttend(); else if(m==='orgchart') mountOrg(); else if(m==='idcard') mountID();
   window.scrollTo(0,0);
 }
 function route(){
