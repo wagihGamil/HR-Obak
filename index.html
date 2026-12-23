@@ -461,6 +461,7 @@ table.xf td.wr{white-space:normal;overflow:hidden;line-height:1.22}
           <label class="o_kn">نسخ إقرار القرابة <input type="number" id="c_kn" min="0" max="9" value="1"></label>
           <label class="o_ct">نسخ العقد <input type="number" id="c_ct" min="0" max="9" value="4"></label>
           <label class="o_po">نسخ سياسة الدوام <input type="number" id="c_po" min="0" max="9" value="1"></label>
+          <label title="بيطبع استمارة 1 (التأمينات) فاضية، من مديول مستندات التأمينات"><input type="checkbox" id="c_s1"> استمارة 1 (التأمينات)</label><label>عدد نسخ استمارة 1 <input type="number" id="c_s1n" min="1" max="9" value="3" style="width:52px;font:inherit;padding:3px 5px;border:1.5px solid #c3c6cf;border-radius:6px"></label>
           <label title="يضيف ورقة فاضية بعد أي مستند عدد صفحاته فردي، علشان كل مستند يبدأ على ورقة جديدة"><input type="checkbox" id="k_dx" checked> طباعة وش وظهر</label>
           <button class="btn" type="button" data-rc="new" title="يحفظ الحالي في السجل ويفتح استمارة فاضية">+ موظف جديد</button><button class="btn" type="button" data-rc="save">💾 حفظ في السجل</button><button class="btn" type="button" id="hrep_btn" hidden>🧾 تقرير التعيينات (أدمن)</button><button class="btn" type="button" data-rc="open">📋 السجل</button><span class="sp"></span><span class="cnt" id="cnt_h"></span>
           <button class="pbtn" type="button">طباعة أوراق التعيين</button>
@@ -2581,6 +2582,7 @@ function buildHiring(){
   for(let i=0;i<nk;i++) addDoc(out,kinPages(),dx);
   for(let i=1;i<=nc;i++) addDoc(out,contractPages(i,nc),dx);
   for(let i=0;i<np;i++) addDoc(out,policyPages(),dx);
+  if($('c_s1').checked){ const k=Math.max(1,Math.min(9,+$('c_s1n').value||3)); for(let i=0;i<k;i++) addDoc(out,xfPages('s1',null),dx); }
   renderSheets(out,'cnt_h',dx); ctxApply();
 }
 /* ---- تقرير التعيينات في فترة (أدمن فقط) ---- */
@@ -9959,7 +9961,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(['c_ak','c_kn','c_ct','c_po','k_dx'].includes(t.id)) buildHiring();
+  if(['c_ak','c_kn','c_ct','c_po','c_s1','c_s1n','k_dx'].includes(t.id)) buildHiring();
   if(['r_rq','r_rf','r_er','r_ho','r_cl','k_dx_r','r_s6','r_s6n'].includes(t.id)) buildResign();
   if(t.id==='c_ins'||t.id==='c_att'||t.id==='att_on'||t.id==='ct_on'||t.id==='c_ict') renderInsForm();
   if(t.name==='ins_mode'){ INS.mode=t.value; insModeUI(); renderInsForm(); }
