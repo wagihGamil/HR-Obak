@@ -1979,12 +1979,75 @@ const LocalBackend = {
 };
 
 /* ---------------- Firebase ---------------- */
+/* ================= LIVE: إدارة الاتصال بقاعدة البيانات =================
+   ١) اتصال واحد مشترك لكل مجموعة/استعلام (بدل getDocs المتكرر والـ listeners المكررة)
+   ٢) الاتصال بيوقف لما التاب يتخبّى أو مفيش حركة دقيقة، ويرجع أول ما المستخدم يتحرك
+   ٣) أي اتصال محدش بيستخدمه بيتقفل لوحده (بعد ٣ دقايق للقراءات، وبعد ٥ ثواني لو اتعمله unsubscribe)
+   ٤) علامة صغيرة «متوقف / بيحدّث» */
+const LIVE=(()=>{
+  const LINGER=180000, IDLE=60000, TICK=4000, READY_MS=6000, DEAD_MS=25000, E=[], resumeCbs=new Set();
+  let busy=0, paused=false, started=false, act=Date.now(), tk=null, sw=null, hidT=null, netQ=Promise.resolve(), chip=null, chipT=null;
+  const F=()=>BE&&BE.S&&BE.S.Fs, DB=()=>BE&&BE.db;
+  const isDoc=q=>!!q&&q.type==='document';
+  const same=(a,b)=>{ try{ const f=F(); return isDoc(a)?(isDoc(b)&&f.refEqual(a,b)):(!isDoc(b)&&f.queryEqual(a,b)); }catch(e){ return false; } };
+  const find=q=>E.find(e=>same(e.q,q));
+  function detach(e){ try{ e.un&&e.un(); }catch(_){} clearTimeout(e.rt); clearTimeout(e.dt); clearTimeout(e.gt); const i=E.indexOf(e); if(i>=0) E.splice(i,1); }
+  function attach(q){
+    const f=F(), e={q,cbs:new Set(),errs:new Set(),snap:null,fc:true,t:Date.now(),un:null,res:null,rej:null,ok:false};
+    e.ready=new Promise((res,rej)=>{ e.res=()=>{ if(!e.ok){ e.ok=true; res(); } }; e.rej=er=>{ if(!e.ok){ e.ok=true; rej(er); } }; }); e.ready.catch(()=>{});
+    e.dt=setTimeout(()=>{ if(!e.snap) e.rej({code:'unavailable',message:'client is offline'}); },DEAD_MS);
+    E.push(e);
+    e.un=f.onSnapshot(q,{includeMetadataChanges:true},snap=>{
+      const first=!e.snap; e.snap=snap; e.fc=snap.metadata.fromCache;
+      if(!snap.metadata.fromCache||paused){ e.res(); } else if(!e.rt){ e.rt=setTimeout(()=>e.res(),READY_MS); }
+      // نبلّغ المشتركين لما فيه تغيير فعلي بس (مش تغيّر الـ metadata)
+      let changed=first; if(!changed){ if(isDoc(q)) changed=true; else { try{ changed=snap.docChanges().length>0; }catch(_){ changed=true; } } }
+      if(changed) e.cbs.forEach(cb=>{ try{ cb(snap); }catch(er){ console.error(er); } });
+    },err=>{ e.errs.forEach(fn=>{ try{ fn(err); }catch(_){} }); e.rej(err); detach(e); });
+    return e;
+  }
+  /* قراءة لمرة واحدة: بترجع آخر نسخة حيّة من غير قراءة جديدة لو الاتصال شغال */
+  async function get(q){ const e=find(q)||attach(q); e.t=Date.now(); await e.ready; return e.snap; }
+  /* اشتراك لحظي مشترك: بيرجع دالة إلغاء */
+  function sub(q,cb,err){ const e=find(q)||attach(q); clearTimeout(e.gt); e.cbs.add(cb); if(err) e.errs.add(err); e.t=Date.now();
+    if(e.snap) Promise.resolve().then(()=>{ if(e.cbs.has(cb)) try{ cb(e.snap); }catch(er){ console.error(er); } });
+    let done=false; return ()=>{ if(done) return; done=true; e.cbs.delete(cb); if(err) e.errs.delete(err); e.t=Date.now();
+      if(!e.cbs.size){ clearTimeout(e.gt); e.gt=setTimeout(()=>{ if(!e.cbs.size&&Date.now()-e.t>=4000) detach(e); },5000); } }; }
+  const sweep=()=>{ const n=Date.now(); E.slice().forEach(e=>{ if(!e.cbs.size&&n-e.t>LINGER) detach(e); }); };
+  /* ---- إيقاف/استئناف الشبكة ---- */
+  function ui(s){ if(!chip){ chip=document.createElement('div'); chip.id='liveChip'; chip.className='noprint'; chip.style.cssText='position:fixed;left:10px;bottom:10px;z-index:9999;font:700 12px "Segoe UI",Tahoma,Arial,sans-serif;padding:4px 10px;border-radius:14px;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);display:none;pointer-events:none;direction:rtl'; document.body.appendChild(chip); }
+    clearTimeout(chipT); if(!s){ chip.style.display='none'; return; } chip.style.display='block'; chip.style.background=s==='p'?'#667085':'#1d6fd1'; chip.textContent=s==='p'?'⏸ متوقف — حرّك الماوس أو المس الشاشة للتحديث':'⟳ بيحدّث…'; }
+  function pause(){ if(paused||!started||busy>0) return; const f=F(); if(!f||!f.disableNetwork||!DB()) return; paused=true; ui('p'); netQ=netQ.then(()=>f.disableNetwork(DB())).catch(()=>{}); }
+  function resume(){ if(!paused) return; paused=false; ui('u'); const f=F(); netQ=netQ.then(()=>f.enableNetwork(DB())).catch(()=>{}).then(()=>{
+      const t0=Date.now(), chk=()=>{ if(paused) return; if(E.every(e=>!e.fc||!e.snap)||Date.now()-t0>3000){ ui(null); } else chipT=setTimeout(chk,250); }; chk();
+      resumeCbs.forEach(fn=>{ try{ fn(); }catch(e){} }); }); }
+  function touch(){ const n=Date.now(); if(!paused&&n-act<400) return; act=n; if(paused) resume(); }
+  function onVis(){ if(document.hidden){ clearTimeout(hidT); hidT=setTimeout(()=>{ if(document.hidden) pause(); },3000); } else { clearTimeout(hidT); act=Date.now(); resume(); } }
+  function start(){ if(started||BE.mode!=='firebase') return; started=true; act=Date.now();
+    ['pointerdown','pointermove','keydown','wheel','touchstart','scroll','click'].forEach(n=>addEventListener(n,touch,{capture:true,passive:true}));
+    document.addEventListener('visibilitychange',onVis); addEventListener('focus',touch); addEventListener('online',touch);
+    tk=setInterval(()=>{ if(!paused&&(document.hidden||Date.now()-act>IDLE)) pause(); },TICK); sw=setInterval(sweep,30000); }
+  function stop(){ if(!started) return; started=false; clearInterval(tk); clearInterval(sw); clearTimeout(hidT);
+    ['pointerdown','pointermove','keydown','wheel','touchstart','scroll','click'].forEach(n=>removeEventListener(n,touch,{capture:true}));
+    document.removeEventListener('visibilitychange',onVis); removeEventListener('focus',touch); removeEventListener('online',touch);
+    E.slice().forEach(detach); if(paused){ paused=false; const f=F(); netQ=netQ.then(()=>f.enableNetwork(DB())).catch(()=>{}); } ui(null); }
+  const L={ get, sub, start, stop, pause, resume, touch,
+    track(p){ busy++; const d=()=>{ busy=Math.max(0,busy-1); }; Promise.resolve(p).then(d,d); return p; },
+    onResume(fn){ resumeCbs.add(fn); return ()=>resumeCbs.delete(fn); },
+    get paused(){ return paused; }, get count(){ return E.length; }, get busy(){ return busy; }, _E:E, _find:find };
+  window.LIVE=L; return L; })();
 const FirebaseBackend = {
   mode:'firebase', _cb:null, S:null, chunkOf:{},
   async init(){
     const base=`https://www.gstatic.com/firebasejs/${FB_VER}/`;
     const [A,Au,Fs]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
-    this.S={A,Au,Fs}; this.app=A.initializeApp(FBCFG); this.auth=Au.getAuth(this.app); this.db=Fs.getFirestore(this.app);
+    const trk=f=>(...a)=>LIVE.track(Fs[f](...a));
+    const FsW=Object.assign({},Fs,{setDoc:trk('setDoc'),updateDoc:trk('updateDoc'),deleteDoc:trk('deleteDoc'),addDoc:trk('addDoc'),
+      writeBatch:d=>{ const b=Fs.writeBatch(d), c=b.commit.bind(b); b.commit=()=>LIVE.track(c()); return b; }});
+    this.S={A,Au,Fs:FsW}; this.app=A.initializeApp(FBCFG); this.auth=Au.getAuth(this.app);
+    // نسخة محلية دائمة (IndexedDB) مشتركة بين كل التابات؛ لو المتصفح مش بيدعمها بيرجع للذاكرة العادية
+    try{ this.db=Fs.initializeFirestore(this.app,{localCache:Fs.persistentLocalCache({tabManager:Fs.persistentMultipleTabManager()})}); this.persist=true; }
+    catch(e){ console.warn('persistent cache unavailable',e); this.db=Fs.getFirestore(this.app); this.persist=false; }
   },
   onAuth(cb){
     const {Au,Fs}=this.S; this._cb=cb;
@@ -2066,22 +2129,22 @@ const FirebaseBackend = {
   async deleteLink(id){ const {Fs}=this.S; await Fs.deleteDoc(Fs.doc(this.db,'workLinks',id)); },
   async ocAll(){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.collection(this.db,'orgChart')); const o={}; s.docs.forEach(d=>{ o[d.id]=d.data(); }); return o; },
   async ocSet(id,data){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,'orgChart',id),data); },
-  async ocGet(id){ const {Fs}=this.S; const d=await Fs.getDoc(Fs.doc(this.db,'orgChart',id)); return d.exists()?d.data():null; },
+  async ocGet(id){ const {Fs}=this.S; const d=await LIVE.get(Fs.doc(this.db,'orgChart',id)); return d.exists()?d.data():null; },
   async carsGet(id){ const {Fs}=this.S; const d=await Fs.getDoc(Fs.doc(this.db,'carsData',id)); return d.exists()?d.data():null; },
   async idAll(){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.collection(this.db,'idCards')); const o={}; s.docs.forEach(d=>{ o[d.id]=d.data(); }); return o; },
   async idSet(id,data){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,'idCards',id),data); },
   async idDel(id){ const {Fs}=this.S; await Fs.deleteDoc(Fs.doc(this.db,'idCards',id)); },
-  async rcList(col){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.collection(this.db,col)); return s.docs.map(d=>({...d.data(),id:d.id})); },
+  async rcList(col){ const {Fs}=this.S; const s=await LIVE.get(Fs.collection(this.db,col)); return s.docs.map(d=>({...d.data(),id:d.id})); },
   async rcDeep(col,id,patch){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,col,id),patch,{merge:true}); },
   async rcMerge(col,id,patch){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,col,id),patch,{merge:true}); },
   async rcSet(col,id,data){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,col,id),data); },
   async tkClear(uid,dry){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('assignees','array-contains',uid))); if(dry) return s.size; for(let i=0;i<s.docs.length;i+=400){ const b=Fs.writeBatch(this.db); s.docs.slice(i,i+400).forEach(d=>b.update(d.ref,{assignees:Fs.arrayRemove(uid)})); await b.commit(); } return s.size; },
   async tkNote(r){ const {Fs}=this.S; await Fs.addDoc(Fs.collection(this.db,'taskNotes'),r); },
-  async tkNotes(uid){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'taskNotes'),Fs.where('to','==',uid))); return s.docs.map(d=>({...d.data(),id:d.id})); },
+  async tkNotes(uid){ const {Fs}=this.S; const s=await LIVE.get(Fs.query(Fs.collection(this.db,'taskNotes'),Fs.where('to','==',uid))); return s.docs.map(d=>({...d.data(),id:d.id})); },
   async tkNoteDel(id){ const {Fs}=this.S; await Fs.deleteDoc(Fs.doc(this.db,'taskNotes',id)); },
   async rentMine(uid){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'aptRent'),Fs.where('coord','==',uid))); return s.docs.filter(d=>d.id!=='_cfg').map(d=>({...d.data(),id:d.id})); },
   async tkFin(id,on,name){ const {Fs}=this.S; await Fs.updateDoc(Fs.doc(this.db,'tasks',id),{done:on,doneAt:on?Date.now():0,doneByName:on?name:''}); },
-  async tkMine(uid,self){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('assignees','array-contains',uid))); const out=s.docs.map(d=>({...d.data(),id:d.id})); if(self){ const s2=await Fs.getDocs(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('createdBy','==',uid))); const have=new Set(out.map(t=>t.id)); s2.docs.forEach(d=>{ const t=d.data(); if(!(t.assignees||[]).length&&!have.has(d.id)&&!String(d.id).startsWith('gcal_')) out.push({...t,id:d.id,assignees:[uid]}); }); } return out; },
+  async tkMine(uid,self){ const {Fs}=this.S; const s=await LIVE.get(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('assignees','array-contains',uid))); const out=s.docs.map(d=>({...d.data(),id:d.id})); if(self){ const s2=await LIVE.get(Fs.query(Fs.collection(this.db,'tasks'),Fs.where('createdBy','==',uid))); const have=new Set(out.map(t=>t.id)); s2.docs.forEach(d=>{ const t=d.data(); if(!(t.assignees||[]).length&&!have.has(d.id)&&!String(d.id).startsWith('gcal_')) out.push({...t,id:d.id,assignees:[uid]}); }); } return out; },
   async tkDone(id,day,name,on){ const {Fs}=this.S; await Fs.updateDoc(Fs.doc(this.db,'tasks',id),{lastDone:on?day:'',lastDoneAt:on?Date.now():0,doneByName:on?name:'',doneDates:on?Fs.arrayUnion(day):Fs.arrayRemove(day)}); },
   async rcDel(col,id){ const {Fs}=this.S; await Fs.deleteDoc(Fs.doc(this.db,col,id)); },
   async docGet(col,id){ if(!id) return null; const {Fs}=this.S; const d=await Fs.getDoc(Fs.doc(this.db,col,id)); return d.exists()?{...d.data(),id:d.id}:null; },
@@ -2090,7 +2153,7 @@ const FirebaseBackend = {
   async attMine(uid){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'attRecords'),Fs.where('uid','==',uid))); return s.docs.map(d=>({...d.data(),id:d.id})); },
   async attRange(f,t){ const {Fs}=this.S; const s=await Fs.getDocs(Fs.query(Fs.collection(this.db,'attRecords'),Fs.where('date','>=',f),Fs.where('date','<=',t))); return s.docs.map(d=>({...d.data(),id:d.id})); },
   async pqSend(job){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(Fs.collection(this.db,'printJobs')),job); },
-  pqWatch(cb){ const {Fs}=this.S; return Fs.onSnapshot(Fs.collection(this.db,'printJobs'),s=>cb(s.docs.map(d=>({...d.data(),id:d.id}))),()=>{}); },
+  pqWatch(cb){ const {Fs}=this.S; return LIVE.sub(Fs.collection(this.db,'printJobs'),s=>cb(s.docs.map(d=>({...d.data(),id:d.id}))),()=>{}); },
   async pqDel(id){ const {Fs}=this.S; await Fs.deleteDoc(Fs.doc(this.db,'printJobs',id)); },
   async ntGet(){ const {Fs}=this.S; const d=await Fs.getDoc(Fs.doc(this.db,'appSettings','notify')); return d.exists()?d.data():null; },
   async ntSet(v){ const {Fs}=this.S; await Fs.setDoc(Fs.doc(this.db,'appSettings','notify'),v); },
@@ -9471,7 +9534,7 @@ async function mountHrCost(sub){ const subs=MODS.hrcost.subs; if(!sub||!subs.som
   if(sub==='shift'){ hcShiftRender(); return; }
   if(sub==='bus'){ try{ HC.bco=await BE.rcList('busCompanies'); }catch(e){ HC.bco=[]; toast(authMsg(e),true); } if(CUR.sub!==sub) return; hcBusRender(); return; }
   if(sub==='ctc'){ HC.aptRent=null; await hcCtcRender(); return; }
-  hcRender(); HC.tm=setInterval(async()=>{ if(CUR.mod!=='hrcost'||CUR.sub!=='dash'){ clearInterval(HC.tm); return; } if(document.querySelector('.modal,.ocm')) return; await hcLoad(); if(CUR.mod==='hrcost'&&CUR.sub==='dash') hcRender(); },60000); }
+  hcRender(); HC.tm=setInterval(async()=>{ if(CUR.mod!=='hrcost'||CUR.sub!=='dash'){ clearInterval(HC.tm); return; } if(LIVE.paused) return; if(document.querySelector('.modal,.ocm')) return; await hcLoad(); if(CUR.mod==='hrcost'&&CUR.sub==='dash') hcRender(); },60000); }
 /* --- تحليل تكلفة نوع الوردية (من الهيكل المخطط × نطاق الرواتب) --- */
 const SH_D={aH:8,aD:6,bH:12,bD:4,bR:2,bM:'cyc',mD:30,wk:4,mul:1.5,div:192,sal:'mid',fH:8,fN:4,fM:2};
 const SH_ON_DEPT=/إنتاج|صيانة|مخازن|مراقبة/, SH_ON_JOB=/أمن|سائق|حركة|نظافة|بوفيه/;
@@ -9987,14 +10050,14 @@ function dtRender(){ const el=$('dtw'); if(!el) return; const day=dtDay(), L=DT.
   el.hidden=false; el.innerHTML=`<h3>📋 مهامك <small>${done.length} / ${L.length} تم</small></h3><div class="dtl">${open.map(t=>it(t,0)).join('')}</div>${open.length?'':'<div class="dtm">✅ خلّصت كل مهامك المفتوحة</div>'}${done.length?`<details ${open.length?'':'open'}><summary class="dtm" style="cursor:pointer">المنتهية النهارده (${done.length})</summary>${done.map(t=>it(t,1)).join('')}</details>`:''}`;
   el.querySelectorAll('[data-dt]').forEach(b=>b.onclick=async()=>{ const id=b.dataset.dt, on=b.dataset.on==='1', t=DT.items.find(x=>x.id===id); if(!t) return; b.disabled=true;
     try{ if(!t.rec){ await BE.tkFin(id,on,ME.name||ME.email||''); t.done=on; } else { await BE.tkDone(id,dtDay(),ME.name||ME.email||'',on); t.lastDone=on?dtDay():''; } if(on) dtNoteFor(t,ME.uid,ME.name||ME.email||''); dtRender(); if(on) toast('تم ✓'); }catch(e){ b.disabled=false; toast(authMsg(e),true); } }); }
-function dtStart(){ clearInterval(DT.tm); DT.tm=setInterval(()=>{ if(!$('dtw')||$('home').hidden){ return; } if(!DT._n||Date.now()-DT._n>300000){ DT._n=Date.now(); dtLoad(); } else dtRender(); dtNotes(); },60000); DT._n=Date.now(); dtRender(); dtLoad(); dtNotes(); devBell(); devStart(); }
+function dtStart(){ clearInterval(DT.tm); if(!DT._rs){ DT._rs=1; LIVE.onResume(()=>{ if($('dtw')&&!$('home').hidden){ DT._n=Date.now(); dtLoad(); dtNotes(); } }); } DT.tm=setInterval(()=>{ if(LIVE.paused||!$('dtw')||$('home').hidden){ return; } if(!DT._n||Date.now()-DT._n>300000){ DT._n=Date.now(); dtLoad(); } else dtRender(); dtNotes(); },60000); DT._n=Date.now(); dtRender(); dtLoad(); dtNotes(); devBell(); devStart(); }
 /* ---- إشعارات الجهاز للمهام (زي الواتساب) ---- */
 const DEV={tm:null,busy:false};
 const devLS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } };
 function devOk(){ return 'Notification' in window && Notification.permission==='granted'; }
 async function devNotify(title,body,tag){ if(!document.hidden){ toast('🔔 '+title+(body?' — '+body:'')); return; }
   try{ const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,rj)=>setTimeout(rj,1500))]); await reg.showNotification(title,{body,tag,icon:'icon-192.png',badge:'icon-192.png',dir:'rtl',lang:'ar',renotify:true}); }catch(e){ try{ new Notification(title,{body,tag,icon:'icon-192.png',dir:'rtl',lang:'ar'}); }catch(_){} } }
-async function devPoll(){ if(DEV.busy||!devOk()||!dtOn()||!ME||!ME.uid) return; DEV.busy=true;
+async function devPoll(){ if(LIVE.paused||DEV.busy||!devOk()||!dtOn()||!ME||!ME.uid) return; DEV.busy=true;
   try{ const uid=ME.uid, K='devSeen_'+uid, first=devLS(K)===null; let seen=new Set(JSON.parse(devLS(K)||'[]')); const fresh=[];
     const tasks=await BE.tkMine(uid,!!ME.isAdmin), notes=await BE.tkNotes(uid).catch(()=>[]);
     tasks.filter(t=>!t.rec&&!t.done).forEach(t=>{ const k='t:'+t.id; if(!seen.has(k)){ seen.add(k); fresh.push([t.rentAuto?'💰 '+t.title:'📋 مهمة جديدة لك',t.rentAuto?(t.notes||''):t.title,k]); } });
@@ -10024,7 +10087,7 @@ async function fcmSync(force){
 async function fcmUnreg(){ try{ const t=devLS('fcmTok'); if(t&&BE.mode==='firebase'){ const {Fs}=BE.S; await Fs.deleteDoc(Fs.doc(BE.db,'fcmTokens',t)); } devLS('fcmUid','');devLS('fcmAt','0'); }catch(e){} }
 function devBell(){ const el=$('dtbell'); if(!el) return; const ok='Notification' in window&&location.protocol==='https:'&&Notification.permission==='default'; el.hidden=!ok;
   if(ok&&!el.dataset.b){ el.dataset.b=1; el.onclick=async()=>{ try{ const p=await Notification.requestPermission(); if(p==='granted'){ toast('اتفعّلت إشعارات الجهاز ✓'); devNotify('الإشعارات شغّالة','هتوصلك تنبيهات المهام','test'); devPoll(); fcmSync(true); } }catch(e){} devBell(); }; } }
-function devStart(){ fcmSync(); if(DEV.tm) return; DEV.tm=setInterval(devPoll,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) devPoll(); }); devPoll(); }
+function devStart(){ fcmSync(); if(DEV.tm) return; LIVE.onResume(()=>devPoll()); DEV.tm=setInterval(devPoll,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) devPoll(); }); devPoll(); }
 function showHome(){
   CUR={mod:null,sub:null}; $('mod').hidden=true; $('adm').hidden=true; $('home').hidden=false; $('subnav').innerHTML=''; $('modTitle').textContent='Careers Hub';
   const apps=HOME_ORDER.filter(k=>MODS[k]&&canMod(k));
@@ -10054,7 +10117,7 @@ function route(){
 function onAuthState(profile,why){
   ME=profile||null; if(ME&&ME.access&&!ME.access.payrev&&(ME.access.deduct||ME.access.leavechk)) ME.access={...ME.access,payrev:['view']}; $('boot').hidden=true;
   if(!ME){
-    pqStop(); admCall('stop').catch(()=>{});
+    pqStop(); admCall('stop').catch(()=>{}); LIVE.stop();
     $('shell').hidden=true; $('login').hidden=false;
     $('lg_err').textContent = why?authMsg({code:why}):(/^#\/r\//.test(location.hash)?'🔒 سجّل دخولك الأول عشان تفتح أوراق الإخلاء من كارت الـ ID':'');
     return;
@@ -10063,7 +10126,7 @@ function onAuthState(profile,why){
   $('userBtn').textContent=ME.name||ME.email; $('u_name').textContent=ME.name||''; $('u_mail').textContent=ME.email;
   $('demoTag').hidden = BE.mode!=='local';
   INS.loaded=false; INS.sel=null;
-  if(BE.mode==='firebase') admCall('start',ME);
+  if(BE.mode==='firebase'){ LIVE.start(); admCall('start',ME); }
   route();
 }
 async function boot(){
@@ -10172,10 +10235,10 @@ function guard(ref, act, data) {
   const ok = act === 'set' ? (hasAct(m, 'add') || hasAct(m, 'edit')) : hasAct(m, act);
   if (!ok) throw { message: 'مفيش صلاحية ' + GUARD_MSG[act] + ' في المديول ده' };
 }
-const setDoc = (r, ...a) => { try { guard(r, 'set'); } catch (e) { return Promise.reject(e); } return _setDoc(r, ...a); };
-const updateDoc = (r, d, ...a) => { try { guard(r, 'edit', d); } catch (e) { return Promise.reject(e); } return _updateDoc(r, d, ...a); };
-const deleteDoc = r => { try { guard(r, 'delete'); } catch (e) { return Promise.reject(e); } return _deleteDoc(r); };
-const writeBatch = d => { const b = _writeBatch(d); return { set: (r, ...a) => { guard(r, 'set'); return b.set(r, ...a); }, update: (r, dd, ...a) => { guard(r, 'edit', dd); return b.update(r, dd, ...a); }, delete: r => { guard(r, 'delete'); return b.delete(r); }, commit: () => b.commit() }; };
+const setDoc = (r, ...a) => { try { guard(r, 'set'); } catch (e) { return Promise.reject(e); } return LIVE.track(_setDoc(r, ...a)); };
+const updateDoc = (r, d, ...a) => { try { guard(r, 'edit', d); } catch (e) { return Promise.reject(e); } return LIVE.track(_updateDoc(r, d, ...a)); };
+const deleteDoc = r => { try { guard(r, 'delete'); } catch (e) { return Promise.reject(e); } return LIVE.track(_deleteDoc(r)); };
+const writeBatch = d => { const b = _writeBatch(d); return { set: (r, ...a) => { guard(r, 'set'); return b.set(r, ...a); }, update: (r, dd, ...a) => { guard(r, 'edit', dd); return b.update(r, dd, ...a); }, delete: r => { guard(r, 'delete'); return b.delete(r); }, commit: () => LIVE.track(b.commit()) }; };
 
 const GOOGLE_CLIENT_ID = "162458550031-0mu8mg2254u0od915v9iucdqovq5mqgq.apps.googleusercontent.com";
 
@@ -10270,13 +10333,13 @@ function admStop() {
 
 /* ---------------------- تشغيل التطبيق ---------------------- */
 function listen(q, cb) {
-  unsubs.push(onSnapshot(q, snap => { cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))); renderAll(); },
+  unsubs.push(LIVE.sub(q, snap => { cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))); renderAll(); },
     err => toast('خطأ في تحميل البيانات: ' + errMsg(err), 'error')));
 }
 function startApp() {
 
   // مراقبة حساب المستخدم نفسه: أي تغيير في صلاحياته أو حذفه يُطبَّق فوراً
-  unsubs.push(onSnapshot(doc(db, 'users', P.uid), snap => {
+  unsubs.push(LIVE.sub(doc(db, 'users', P.uid), snap => {
     if (!snap.exists()) return;
     const n = normHrUser({ id: P.uid, ...snap.data() });
     const cv = o => JSON.stringify(Object.keys(o || {}).sort().map(k => [k, [...(o[k] || [])].sort()]));
