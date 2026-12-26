@@ -467,7 +467,7 @@ html{overflow-x:hidden}body{max-width:100%}
     <span class="sp"></span>
     <span id="demoTag" hidden>وضع تجريبي</span>
     <div class="umenu"><button id="userBtn" type="button"></button>
-      <div id="umd" hidden><div class="who"><b id="u_name"></b><span id="u_mail"></span></div><button id="u_out" type="button">تسجيل الخروج</button></div></div>
+      <div id="umd" hidden><div class="who"><b id="u_name"></b><span id="u_mail"></span></div><button id="u_rd" type="button" hidden>📈 عدّاد القراءات</button><button id="u_out" type="button">تسجيل الخروج</button></div></div>
   </header>
 
   <section id="home"></section>
@@ -2040,6 +2040,9 @@ const LIVE=(()=>{
   const isDoc=q=>!!q&&q.type==='document';
   const same=(a,b)=>{ try{ const f=F(); return isDoc(a)?(isDoc(b)&&f.refEqual(a,b)):(!isDoc(b)&&f.queryEqual(a,b)); }catch(e){ return false; } };
   const find=q=>E.find(e=>same(e.q,q));
+  /* عدّاد قراءات تقديري (مستندات وصلت من السيرفر في الجلسة دي) */
+  const ST={t0:Date.now(),m:{}};
+  function stat(q,n){ if(!n) return; let k='?'; try{ k=isDoc(q)?q.path:(q._query&&q._query.path?q._query.path.canonicalString():'?'); }catch(_){} const o=ST.m[k]||(ST.m[k]={r:0,s:0}); o.r+=n; o.s++; }
   function detach(e){ try{ e.un&&e.un(); }catch(_){} clearTimeout(e.rt); clearTimeout(e.dt); clearTimeout(e.gt); const i=E.indexOf(e); if(i>=0) E.splice(i,1); }
   function attach(q){
     const f=F(), e={q,cbs:new Set(),errs:new Set(),snap:null,fc:true,t:Date.now(),un:null,res:null,rej:null,ok:false};
@@ -2048,6 +2051,7 @@ const LIVE=(()=>{
     E.push(e);
     e.un=f.onSnapshot(q,{includeMetadataChanges:true},snap=>{
       const first=!e.snap; e.snap=snap; e.fc=snap.metadata.fromCache;
+      if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){ try{ stat(q,isDoc(q)?(snap.exists()?1:0):(first?snap.size:snap.docChanges().length)); }catch(_){} }
       if(!snap.metadata.fromCache||paused){ e.res(); } else if(!e.rt){ e.rt=setTimeout(()=>e.res(),READY_MS); }
       // نبلّغ المشتركين لما فيه تغيير فعلي بس (مش تغيّر الـ metadata)
       let changed=first; if(!changed){ if(isDoc(q)) changed=true; else { try{ changed=snap.docChanges().length>0; }catch(_){ changed=true; } } }
@@ -2083,7 +2087,7 @@ const LIVE=(()=>{
   const L={ get, sub, start, stop, pause, resume, touch,
     track(p){ busy++; const d=()=>{ busy=Math.max(0,busy-1); }; Promise.resolve(p).then(d,d); return p; },
     onResume(fn){ resumeCbs.add(fn); return ()=>resumeCbs.delete(fn); },
-    get paused(){ return paused; }, get count(){ return E.length; }, get busy(){ return busy; }, _E:E, _find:find };
+    stats:ST, get paused(){ return paused; }, get count(){ return E.length; }, get busy(){ return busy; }, _E:E, _find:find };
   window.LIVE=L; return L; })();
 const FirebaseBackend = {
   mode:'firebase', _cb:null, S:null, chunkOf:{},
@@ -3150,6 +3154,7 @@ let USERS=[];
 async function mountUsers(){
   setLayout({view:true}); $('view').innerHTML='<div class="card muted">جارٍ التحميل…</div>';
   try{ USERS=await BE.listUsers(); await syncFormsPerm(); }catch(e){ $('view').innerHTML=`<div class="card bad">${esc(authMsg(e))}</div>`; return; }
+  try{ if(window.ADM&&ADM.ensure&&BE.mode==='firebase') await Promise.race([ADM.ensure('housing'),new Promise(r=>setTimeout(r,9000))]); }catch(e){}
   renderUsers();
 }
 function userAccessTags(u){
@@ -8752,6 +8757,7 @@ function rtInit(){ const sel=$('in_rmode'); if(!sel||sel.dataset.rt) return; sel
   rtLoadLines().then(rtUI); rtUI(); }
 async function rtHouse(){
   const name=V.name, job=V.job; if(!name||!job){ toast('اكتب اسم الموظف ووظيفته الأول ثم اختر السكن',true); V.rmode=''; rtUI(); return; }
+  try{ await Promise.race([ADM.ensure('housing'),new Promise(r=>setTimeout(r,9000))]); }catch(e){}
   let apts=[]; try{ apts=ADM.aptsFree(job)||[]; }catch(e){}
   if(!apts.length){ toast('لا توجد شقق مسجلة في مديول الشقق',true); V.rmode=''; rtUI(); return; }
   const ent=V.start?V.start.split('/').reverse().join('-'):new Date().toISOString().slice(0,10);
@@ -10304,6 +10310,10 @@ function showHome(){
   $('home').innerHTML=apps.length?`<div class="hgroup"><div class="hrow">${apps.map(tile).join('')}${pwaStandalone()?'':'<a class="app" id="pwaTile" tabindex="0" style="cursor:pointer"><div class="ic" style="background:#0f766e"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/></svg></div>تنزيل التطبيق</a>'}</div></div><div class="dtcol"><button type="button" id="dtbell" hidden>🔔 فعّل إشعارات الجهاز للمهام</button><div class="dtw dtn" id="dtn" hidden></div><div class="dtw" id="dtw" hidden></div></div>`:'<div id="homeEmpty">مفيش مديولات متاحة لحسابك. كلّم مسؤول النظام.</div>';
   if(apps.length){ dtStart(); memoRemind(); }
 }
+function showReadMeter(){ const S0=LIVE.stats, rows=Object.entries(S0.m).sort((a,b)=>b[1].r-a[1].r), tot=rows.reduce((a,x)=>a+x[1].r,0), mins=Math.max(1,Math.round((Date.now()-S0.t0)/60000));
+  const o=document.createElement('div'); o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:center;justify-content:center;padding:12px'; o.className='noprint';
+  o.innerHTML=`<div style="background:#fff;border-radius:12px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:16px;direction:rtl"><h3 style="margin:0 0 6px">📈 عدّاد القراءات (الجلسة دي)</h3><div style="font-size:12.5px;color:#667085;margin-bottom:8px">تقدير للمستندات اللي وصلت من السيرفر في الجهاز ده من أول فتح الصفحة (${mins} دقيقة). الاستعلامات النشطة: ${LIVE.count}${LIVE.paused?' — الاتصال متوقف حاليًا':''}. الرقم الرسمي في Firebase ← Usage.</div><div style="font-weight:800;margin-bottom:6px">الإجمالي: ${tot}</div><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:#1f3864;color:#fff"><th style="padding:5px;text-align:right">المجموعة</th><th>مستندات</th><th>مرّات تحديث</th></tr></thead><tbody>${rows.map(([k,v])=>`<tr style="border-bottom:1px solid #eee"><td style="padding:4px 6px" dir="ltr">${esc(k)}</td><td style="text-align:center;font-weight:700">${v.r}</td><td style="text-align:center">${v.s}</td></tr>`).join('')||'<tr><td colspan="3" style="padding:10px;text-align:center;color:#667085">لسه مفيش قراءات من السيرفر (كله من الكاش).</td></tr>'}</tbody></table><div style="margin-top:10px;text-align:left"><button class="btn" id="rm_x" type="button">إغلاق</button></div></div>`;
+  o.addEventListener('click',e=>{ if(e.target===o||e.target.id==='rm_x') o.remove(); }); document.body.appendChild(o); }
 function openModule(m,sub){
   if(!MODS[m]||!canMod(m)){ location.hash='#/'; return; }
   $('home').hidden=true; CUR.mod=m; $('modTitle').textContent=MODS[m].title;
@@ -10332,7 +10342,7 @@ function onAuthState(profile,why){
     return;
   }
   $('login').hidden=true; $('shell').hidden=false; $('lg_pw').value='';
-  $('userBtn').textContent=ME.name||ME.email; $('u_name').textContent=ME.name||''; $('u_mail').textContent=ME.email;
+  $('userBtn').textContent=ME.name||ME.email; $('u_rd').hidden=!(ME.isAdmin&&BE.mode==='firebase'); $('u_name').textContent=ME.name||''; $('u_mail').textContent=ME.email;
   $('demoTag').hidden = BE.mode!=='local';
   INS.loaded=false; INS.sel=null;
   if(BE.mode==='firebase'){ LIVE.start(); admCall('start',ME); }
@@ -10351,6 +10361,7 @@ document.addEventListener('click',e=>{
   const t=e.target;
   if(!t.closest('.umenu')) $('umd').hidden=true;
   if(t.closest('#userBtn')) $('umd').hidden=!$('umd').hidden;
+  if(t.closest('#u_rd')){ $('umd').hidden=true; showReadMeter(); return; }
   if(t.closest('#u_out')){ $('umd').hidden=true; BE.logout(); }
   if(t.closest('#appsBtn')) location.hash='#/';
   if(t.closest('#h_idprint')){ hrPrintId(); return; }
@@ -10537,14 +10548,26 @@ function loadXLSX() {
 function admStop() {
   unsubs.forEach(u => u()); unsubs = [];
   P = null; currentTab = null; currentModule = null;
-  S = { apts: [], fin: {}, emps: [], reqs: [], users: [], docs: [], carsFiles: [] };
+  try { LZ.defs = {}; LZ.on = {}; } catch (e) { }
+  S = { apts: [], fin: {}, emps: [], reqs: [], users: [], docs: [], carsFiles: [], brokers: [], cc: {}, tasks: [], gcal: [], bItems: [], bRecs: [], bPol: null, bAuth: [], bIss: [], sItems: [], sRecs: [], sAuth: [], sIss: [] };
 }
 
 /* ---------------------- تشغيل التطبيق ---------------------- */
-function listen(q, cb) {
-  unsubs.push(LIVE.sub(q, snap => { cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))); renderAll(); },
-    err => toast('خطأ في تحميل البيانات: ' + errMsg(err), 'error')));
+function listen(q, cb, first) {
+  unsubs.push(LIVE.sub(q, snap => { cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))); renderAll(); if (first) { const f = first; first = null; f(); } },
+    err => { toast('خطأ في تحميل البيانات: ' + errMsg(err), 'error'); if (first) { const f = first; first = null; f(); } }));
 }
+/* ---- تحميل البيانات عند الحاجة: كل مجموعة اشتراكات تتفتح أول ما المديول يتفتح (بدل فتح كل المجموعات وقت الدخول) ---- */
+const LG = { aptBrokers: 'housing', apartments: 'housing', apartmentsFinance: 'housing', aptClaimCfg: 'housing', employees: 'housing', requests: 'housing', documents: 'housing', users: ['housing', 'tasks'], carsFiles: ['housing', 'cars'], tasks: 'tasks', buffetItems: 'buffet', buffetReceipts: 'buffet', buffetAuth: 'buffet', buffetIssues: 'buffet', stationeryItems: 'stationery', stationeryReceipts: 'stationery', stationeryAuth: 'stationery', stationeryIssues: 'stationery' };
+const LZ = { defs: {}, on: {}, pr: {} };
+function listenG(groups, q, cb) {
+  const def = { run: null, p: null };
+  def.run = () => def.p || (def.p = new Promise(res => { listen(q, cb, res); setTimeout(res, 9000); }));
+  [].concat(groups).forEach(g => (LZ.defs[g] = LZ.defs[g] || []).push(def));
+  [].concat(groups).forEach(g => { if (LZ.on[g]) def.run(); });
+}
+window.admEnsure = g => { LZ.on[g] = true; const L = LZ.defs[g] || []; return Promise.all(L.map(d => d.run())); };
+
 function startApp() {
 
   // مراقبة حساب المستخدم نفسه: أي تغيير في صلاحياته أو حذفه يُطبَّق فوراً
@@ -10562,51 +10585,51 @@ function startApp() {
   }));
 
   if (P.role === 'admin') {
-    listen(collection(db, 'aptBrokers'), d => S.brokers = d);
-    listen(collection(db, 'apartments'), d => S.apts = d);
-    listen(collection(db, 'apartmentsFinance'), d => { S.fin = {}; d.forEach(x => S.fin[x.id] = x.rent); }); listen(collection(db, 'aptClaimCfg'), d => { S.cc = {}; d.forEach(x => S.cc[x.id] = x); });
-    listen(collection(db, 'employees'), d => S.emps = d);
-    listen(collection(db, 'requests'), d => S.reqs = d);
-    listen(collection(db, 'users'), d => S.users = d.map(normHrUser));
-    listen(collection(db, 'documents'), d => S.docs = d);
-    listen(collection(db, 'carsFiles'), d => S.carsFiles = d);
-    listen(collection(db, 'tasks'), d => S.tasks = d);
+    listenG(LG['aptBrokers'],collection(db, 'aptBrokers'), d => S.brokers = d);
+    listenG(LG['apartments'],collection(db, 'apartments'), d => S.apts = d);
+    listenG(LG['apartmentsFinance'],collection(db, 'apartmentsFinance'), d => { S.fin = {}; d.forEach(x => S.fin[x.id] = x.rent); }); listenG(LG['aptClaimCfg'],collection(db, 'aptClaimCfg'), d => { S.cc = {}; d.forEach(x => S.cc[x.id] = x); });
+    listenG(LG['employees'],collection(db, 'employees'), d => S.emps = d);
+    listenG(LG['requests'],collection(db, 'requests'), d => S.reqs = d);
+    listenG(LG['users'],collection(db, 'users'), d => S.users = d.map(normHrUser));
+    listenG(LG['documents'],collection(db, 'documents'), d => S.docs = d);
+    listenG(LG['carsFiles'],collection(db, 'carsFiles'), d => S.carsFiles = d);
+    listenG(LG['tasks'],collection(db, 'tasks'), d => S.tasks = d);
   } else if (P.modules.includes('housing')) {
     if (P.role === 'viewer') {
-      listen(collection(db, 'apartments'), d => S.apts = d);
-      listen(collection(db, 'employees'), d => S.emps = d);
+      listenG(LG['apartments'],collection(db, 'apartments'), d => S.apts = d);
+      listenG(LG['employees'],collection(db, 'employees'), d => S.emps = d);
       if (isWriter('housing')) {
-        listen(collection(db, 'requests'), d => S.reqs = d);
-        listen(collection(db, 'documents'), d => S.docs = d);
-        listen(collection(db, 'users'), d => S.users = d.map(normHrUser));
-        if (hasAct('housing', 'admin') || clView()) { listen(collection(db, 'apartmentsFinance'), d => { S.fin = {}; d.forEach(x => S.fin[x.id] = x.rent); }); listen(collection(db, 'aptClaimCfg'), d => { S.cc = {}; d.forEach(x => S.cc[x.id] = x); }); }
+        listenG(LG['requests'],collection(db, 'requests'), d => S.reqs = d);
+        listenG(LG['documents'],collection(db, 'documents'), d => S.docs = d);
+        listenG(LG['users'],collection(db, 'users'), d => S.users = d.map(normHrUser));
+        if (hasAct('housing', 'admin') || clView()) { listenG(LG['apartmentsFinance'],collection(db, 'apartmentsFinance'), d => { S.fin = {}; d.forEach(x => S.fin[x.id] = x.rent); }); listenG(LG['aptClaimCfg'],collection(db, 'aptClaimCfg'), d => { S.cc = {}; d.forEach(x => S.cc[x.id] = x); }); }
       }
-      if (!isWriter('housing') && clView()) { listen(query(collection(db, 'documents'), where('category', '==', 'عقد إيجار')), d => S.docs = d); listen(collection(db, 'apartmentsFinance'), d => { S.fin = {}; d.forEach(x => S.fin[x.id] = x.rent); }); listen(collection(db, 'aptClaimCfg'), d => { S.cc = {}; d.forEach(x => S.cc[x.id] = x); }); }
+      if (!isWriter('housing') && clView()) { listenG(LG['documents'],query(collection(db, 'documents'), where('category', '==', 'عقد إيجار')), d => S.docs = d); listenG(LG['apartmentsFinance'],collection(db, 'apartmentsFinance'), d => { S.fin = {}; d.forEach(x => S.fin[x.id] = x.rent); }); listenG(LG['aptClaimCfg'],collection(db, 'aptClaimCfg'), d => { S.cc = {}; d.forEach(x => S.cc[x.id] = x); }); }
     } else { // supervisor
-      listen(query(collection(db, 'apartments'), where('supervisorUid', '==', P.uid)), d => S.apts = d);
-      listen(query(collection(db, 'employees'), where('supervisorUid', '==', P.uid)), d => S.emps = d);
-      listen(query(collection(db, 'requests'), where('supervisorUid', '==', P.uid)), d => S.reqs = d);
-      listen(query(collection(db, 'documents'), where('supervisorUid', '==', P.uid), where('visibleToSupervisor', '==', true)), d => S.docs = d);
+      listenG(LG['apartments'],query(collection(db, 'apartments'), where('supervisorUid', '==', P.uid)), d => S.apts = d);
+      listenG(LG['employees'],query(collection(db, 'employees'), where('supervisorUid', '==', P.uid)), d => S.emps = d);
+      listenG(LG['requests'],query(collection(db, 'requests'), where('supervisorUid', '==', P.uid)), d => S.reqs = d);
+      listenG(LG['documents'],query(collection(db, 'documents'), where('supervisorUid', '==', P.uid), where('visibleToSupervisor', '==', true)), d => S.docs = d);
     }
   }
 
   if (P.role === 'admin' || P.modules.includes('buffet')) {
-    listen(collection(db, 'buffetItems'), d => S.bItems = d);
-    listen(collection(db, 'buffetReceipts'), d => S.bRecs = d);
-    listen(collection(db, 'buffetAuth'), d => { S.bPol = d.find(x => x.id === '_policy') || null; S.bAuth = d.filter(x => x.id !== '_policy'); });
-    listen(collection(db, 'buffetIssues'), d => S.bIss = d);
+    listenG(LG['buffetItems'],collection(db, 'buffetItems'), d => S.bItems = d);
+    listenG(LG['buffetReceipts'],collection(db, 'buffetReceipts'), d => S.bRecs = d);
+    listenG(LG['buffetAuth'],collection(db, 'buffetAuth'), d => { S.bPol = d.find(x => x.id === '_policy') || null; S.bAuth = d.filter(x => x.id !== '_policy'); });
+    listenG(LG['buffetIssues'],collection(db, 'buffetIssues'), d => S.bIss = d);
   }
   if (P.role === 'admin' || P.modules.includes('stationery')) {
-    listen(collection(db, 'stationeryItems'), d => S.sItems = d);
-    listen(collection(db, 'stationeryReceipts'), d => S.sRecs = d);
-    listen(collection(db, 'stationeryAuth'), d => S.sAuth = d);
-    listen(collection(db, 'stationeryIssues'), d => S.sIss = d);
+    listenG(LG['stationeryItems'],collection(db, 'stationeryItems'), d => S.sItems = d);
+    listenG(LG['stationeryReceipts'],collection(db, 'stationeryReceipts'), d => S.sRecs = d);
+    listenG(LG['stationeryAuth'],collection(db, 'stationeryAuth'), d => S.sAuth = d);
+    listenG(LG['stationeryIssues'],collection(db, 'stationeryIssues'), d => S.sIss = d);
   }
   if (P.role !== 'admin' && P.modules.includes('tasks')) {
-    if (isWriter('tasks')) { listen(collection(db, 'tasks'), d => S.tasks = d.filter(tkVisible)); listen(collection(db, 'users'), d => S.users = d.map(normHrUser)); }
-    else listen(query(collection(db, 'tasks'), where('assignees', 'array-contains', P.uid)), d => S.tasks = d);
+    if (isWriter('tasks')) { listenG(LG['tasks'],collection(db, 'tasks'), d => S.tasks = d.filter(tkVisible)); listenG(LG['users'],collection(db, 'users'), d => S.users = d.map(normHrUser)); }
+    else listenG(LG['tasks'],query(collection(db, 'tasks'), where('assignees', 'array-contains', P.uid)), d => S.tasks = d);
   }
-  if (P.role !== 'admin' && P.modules.includes('cars')) listen(collection(db, 'carsFiles'), d => S.carsFiles = d);
+  if (P.role !== 'admin' && P.modules.includes('cars')) listenG(LG['carsFiles'],collection(db, 'carsFiles'), d => S.carsFiles = d);
 
   const allowed = TABS.filter(t => t.roles.includes(effRole()) && (t.key !== 'claim' || clView()));
   $('tabs-nav').innerHTML = allowed.map(t =>
@@ -13732,7 +13755,8 @@ window.ADM = {
     loadXLSX().catch(() => {});
   },
   stop: admStop,
-  open(key) { window.admOpenModule(key); },
+  open(key) { window.admEnsure(key); window.admOpenModule(key); },
+  ensure: g => window.admEnsure(g),
   aptsFree: role => { const cat = getCategoryForRole(role || ''); return sortedApts().map(a => ({ id: a.id, number: a.number, type: a.type, total: a.totalBeds, free: freeBedsOf(a), suggest: a.type === cat })); },
   allocate: async ({ name, role, phone, entryDate, aptId }) => {
     const target = S.apts.find(a => a.id === aptId); if (!target) throw new Error('اختر الشقة أولاً');
