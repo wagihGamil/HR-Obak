@@ -2112,11 +2112,22 @@ const FirebaseBackend = {
         const ref=Fs.doc(this.db,'users',user.uid); let snap=null, srv=false;
         try{ snap=await (Fs.getDocFromServer?Fs.getDocFromServer(ref):Fs.getDoc(ref)); srv=true; }
         catch(e1){ if(e1&&e1.code==='permission-denied') throw e1; try{ snap=await Fs.getDoc(ref); }catch(e2){ throw e1; } }
-        if(!snap.exists()||snap.data().active===false){
-          if(!srv&&!snap.exists()){ await Au.signOut(this.auth); cb(null,'offline'); return; }
+        let prof=snap.exists()?snap.data():null;
+        if(!prof){ /* الكاش المحلي ممكن يكون بايظ: نقرأ البروفايل بـ REST مباشرة وبعدين نمسح الكاش */
+          try{
+            const tk=await user.getIdToken(), pid=this.app.options.projectId;
+            const r=await fetch(`https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents/users/${encodeURIComponent(user.uid)}`,{headers:{Authorization:'Bearer '+tk}});
+            if(r.ok){ const j=await r.json(), dec=v=>('stringValue' in v)?v.stringValue:('booleanValue' in v)?v.booleanValue:('integerValue' in v)?+v.integerValue:('doubleValue' in v)?v.doubleValue:('nullValue' in v)?null:('mapValue' in v)?Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,dec(x)])):('arrayValue' in v)?(v.arrayValue.values||[]).map(dec):('timestampValue' in v)?v.timestampValue:null;
+              prof=Object.fromEntries(Object.entries(j.fields||{}).map(([k,v])=>[k,dec(v)])); srv=true; console.warn('[auth] SDK cache stale; profile read via REST');
+              try{ if(!sessionStorage.getItem('fsHeal')){ sessionStorage.setItem('fsHeal','1'); await Fs.terminate(this.db); await Fs.clearIndexedDbPersistence(this.db); location.reload(); return; } }catch(h){ console.warn('[auth] heal failed',h); }
+            }
+          }catch(e3){ console.warn('[auth] REST fallback failed',e3); }
+        }
+        if(!prof||prof.active===false){
+          if(!srv&&!prof){ await Au.signOut(this.auth); cb(null,'offline'); return; }
           console.warn('[auth] no profile for uid',user.uid,user.email,'exists:',snap.exists());
           await Au.signOut(this.auth); cb(null,'no-profile:'+user.uid); return; }
-        cb({uid:user.uid,email:user.email,...snap.data()});
+        cb({uid:user.uid,email:user.email,...prof});
       }catch(e){ console.warn('[auth]',e); await Au.signOut(this.auth); cb(null,e&&e.code==='permission-denied'?'permission-denied':(e&&/resource-exhausted|quota/i.test(e.code+e.message)?'quota':'error')); }
     });
   },
