@@ -1,5 +1,3 @@
-// إعدادات مشروع Firebase (hr-obak)
-// ملحوظة: apiKey هنا مش سر — الحماية الفعلية هي قواعد Firestore (firestore.rules).
 window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyBYv42Xtdj0mo2fvNYvUqNxiTV2JKL46-s",
   authDomain: "hr-obak.firebaseapp.com",
