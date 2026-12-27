@@ -1955,7 +1955,9 @@ function authMsg(e){
   if(/weak-password/.test(c)) return 'كلمة المرور ضعيفة (6 حروف/أرقام على الأقل)';
   if(/invalid-email/.test(c)) return 'صيغة البريد غير صحيحة';
   if(/permission-denied/.test(c)) return 'مفيش صلاحية للعملية دي (راجع قواعد Firestore أو صلاحيات المستخدم)';
-  if(c==='no-profile') return 'الحساب ده مش متفعّل في النظام — كلّم المسؤول';
+  if(c==='offline') return 'مقدرتش أوصل للسيرفر عشان أتحقق من الحساب — اتأكد من النت وجرّب تاني';
+  if(c==='quota') return 'حصة القراءات المجانية في Firebase خلصت — استنى لبكرة أو فعّل Blaze';
+  if(/^no-profile/.test(c)) return 'الحساب ده مش متفعّل في النظام — كلّم المسؤول'+(c.length>11?' (UID: '+c.slice(11)+')':'');
   return (e&&e.message)||'حصل خطأ غير متوقع';
 }
 
@@ -2107,10 +2109,15 @@ const FirebaseBackend = {
     Au.onAuthStateChanged(this.auth, async user=>{
       if(!user){ cb(null); return; }
       try{
-        const snap=await Fs.getDoc(Fs.doc(this.db,'users',user.uid));
-        if(!snap.exists()||snap.data().active===false){ await Au.signOut(this.auth); cb(null,'no-profile'); return; }
+        const ref=Fs.doc(this.db,'users',user.uid); let snap=null, srv=false;
+        try{ snap=await (Fs.getDocFromServer?Fs.getDocFromServer(ref):Fs.getDoc(ref)); srv=true; }
+        catch(e1){ if(e1&&e1.code==='permission-denied') throw e1; try{ snap=await Fs.getDoc(ref); }catch(e2){ throw e1; } }
+        if(!snap.exists()||snap.data().active===false){
+          if(!srv&&!snap.exists()){ await Au.signOut(this.auth); cb(null,'offline'); return; }
+          console.warn('[auth] no profile for uid',user.uid,user.email,'exists:',snap.exists());
+          await Au.signOut(this.auth); cb(null,'no-profile:'+user.uid); return; }
         cb({uid:user.uid,email:user.email,...snap.data()});
-      }catch(e){ await Au.signOut(this.auth); cb(null,e&&e.code==='permission-denied'?'permission-denied':'error'); }
+      }catch(e){ console.warn('[auth]',e); await Au.signOut(this.auth); cb(null,e&&e.code==='permission-denied'?'permission-denied':(e&&/resource-exhausted|quota/i.test(e.code+e.message)?'quota':'error')); }
     });
   },
   async login(email,pw){ await this.S.Au.signInWithEmailAndPassword(this.auth,email.trim(),pw); },
