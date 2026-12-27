@@ -2117,6 +2117,7 @@ const FirebaseBackend = {
           try{
             const tk=await user.getIdToken(), pid=this.app.options.projectId;
             const r=await fetch(`https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents/users/${encodeURIComponent(user.uid)}`,{headers:{Authorization:'Bearer '+tk}});
+            if(r.status===429){ await Au.signOut(this.auth); cb(null,'quota'); return; }
             if(r.ok){ const j=await r.json(), dec=v=>('stringValue' in v)?v.stringValue:('booleanValue' in v)?v.booleanValue:('integerValue' in v)?+v.integerValue:('doubleValue' in v)?v.doubleValue:('nullValue' in v)?null:('mapValue' in v)?Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,dec(x)])):('arrayValue' in v)?(v.arrayValue.values||[]).map(dec):('timestampValue' in v)?v.timestampValue:null;
               prof=Object.fromEntries(Object.entries(j.fields||{}).map(([k,v])=>[k,dec(v)])); srv=true; console.warn('[auth] SDK cache stale; profile read via REST');
               try{ if(!sessionStorage.getItem('fsHeal')){ sessionStorage.setItem('fsHeal','1'); await Fs.terminate(this.db); await Fs.clearIndexedDbPersistence(this.db); location.reload(); return; } }catch(h){ console.warn('[auth] heal failed',h); }
