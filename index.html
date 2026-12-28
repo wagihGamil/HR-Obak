@@ -2072,13 +2072,17 @@ const LIVE=(()=>{
   /* ---- إيقاف/استئناف الشبكة ---- */
   function ui(s){ if(!chip){ chip=document.createElement('div'); chip.id='liveChip'; chip.className='noprint'; chip.style.cssText='position:fixed;left:10px;bottom:10px;z-index:9999;font:700 12px "Segoe UI",Tahoma,Arial,sans-serif;padding:4px 10px;border-radius:14px;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);display:none;pointer-events:none;direction:rtl'; document.body.appendChild(chip); }
     clearTimeout(chipT); if(!s){ chip.style.display='none'; return; } chip.style.display='block'; chip.style.background=s==='p'?'#667085':'#1d6fd1'; chip.textContent=s==='p'?'⏸ متوقف — حرّك الماوس أو المس الشاشة للتحديث':'⟳ بيحدّث…'; }
-  function pause(){ if(paused||!started||busy>0) return; const f=F(); if(!f||!f.disableNetwork||!DB()) return; paused=true; ui('p'); netQ=netQ.then(()=>f.disableNetwork(DB())).catch(()=>{}); }
+  /* عدّاد للتطوير بس (localhost أو ?dev=1 أو localStorage.dev=1): بيطبع القراءات لكل مسار عند التحميل وبعد 60 ثانية سكون */
+  const DEVON=(()=>{ try{ return /^(localhost|127\.0\.0\.1)$/.test(location.hostname)||/[?&]dev=1/.test(location.search)||localStorage.getItem('dev')==='1'; }catch(e){ return false; } })();
+  function devReport(tag){ if(!DEVON) return; try{ const rows=Object.entries(ST.m).map(([k,v])=>({path:k,reads:v.r})).sort((a,b)=>b.reads-a.reads); console.log('[reads] '+tag+' — الإجمالي: '+rows.reduce((a,x)=>a+x.reads,0)+' قراءة منذ '+Math.round((Date.now()-ST.t0)/1000)+' ث'); console.table(rows.slice(0,25)); }catch(e){} }
+  window.readReport=devReport;
+  function pause(){ if(paused||!started||busy>0) return; devReport('بعد سكون'); const f=F(); if(!f||!f.disableNetwork||!DB()) return; paused=true; ui('p'); netQ=netQ.then(()=>f.disableNetwork(DB())).catch(()=>{}); }
   function resume(){ if(!paused) return; paused=false; ui('u'); const f=F(); netQ=netQ.then(()=>f.enableNetwork(DB())).catch(()=>{}).then(()=>{
       const t0=Date.now(), chk=()=>{ if(paused) return; if(E.every(e=>!e.fc||!e.snap)||Date.now()-t0>3000){ ui(null); } else chipT=setTimeout(chk,250); }; chk();
       resumeCbs.forEach(fn=>{ try{ fn(); }catch(e){} }); }); }
   function touch(){ const n=Date.now(); if(!paused&&n-act<400) return; act=n; if(paused) resume(); }
   function onVis(){ if(document.hidden){ clearTimeout(hidT); hidT=setTimeout(()=>{ if(document.hidden) pause(); },3000); } else { clearTimeout(hidT); act=Date.now(); resume(); } }
-  function start(){ if(started||BE.mode!=='firebase') return; started=true; act=Date.now();
+  function start(){ if(started||BE.mode!=='firebase') return; started=true; act=Date.now(); if(DEVON) setTimeout(()=>devReport('عند التحميل (بعد 8 ث)'),8000);
     ['pointerdown','pointermove','keydown','wheel','touchstart','scroll','click'].forEach(n=>addEventListener(n,touch,{capture:true,passive:true}));
     document.addEventListener('visibilitychange',onVis); addEventListener('focus',touch); addEventListener('online',touch);
     tk=setInterval(()=>{ if(!paused&&(document.hidden||Date.now()-act>IDLE)) pause(); },TICK); sw=setInterval(sweep,30000); }
@@ -10664,8 +10668,11 @@ function admStop() {
 }
 
 /* ---------------------- تشغيل التطبيق ---------------------- */
+/* تجميع إعادة الرسم الناتجة عن تحديثات لحظية متقاربة في رسمة واحدة */
+let _rsT = null;
+function renderSoon() { if (_rsT) return; _rsT = setTimeout(() => { _rsT = null; try { renderAll(); } catch (e) { console.error(e); } }, 60); }
 function listen(q, cb, first) {
-  unsubs.push(LIVE.sub(q, snap => { cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))); renderAll(); if (first) { const f = first; first = null; f(); } },
+  unsubs.push(LIVE.sub(q, snap => { cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))); renderSoon(); if (first) { const f = first; first = null; f(); } },
     err => { toast('خطأ في تحميل البيانات: ' + errMsg(err), 'error'); if (first) { const f = first; first = null; f(); } }));
 }
 /* ---- تحميل البيانات عند الحاجة: كل مجموعة اشتراكات تتفتح أول ما المديول يتفتح (بدل فتح كل المجموعات وقت الدخول) ---- */
