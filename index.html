@@ -5133,6 +5133,7 @@ const elMin=t=>{ const m=String(t||'').match(/^(\d{1,2}):(\d{2})/); return m?(+m
 const elR=n=>Math.round((+n||0)*100)/100, elM=n=>elR(n).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
 const elDate=s=>{ const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?`${m[3]}/${m[2]}/${m[1]}`:''; };
 const elDay=s=>{ const d=new Date(s+'T12:00:00'); return isNaN(d)?'':['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][d.getDay()]; };
+const elShLbl=(sys,sh)=>(sys&&EL_SL[sys]&&EL_SL[sys][sh])||elSh(sh);
 const EL_T={'2':{day:['08:00','20:00'],eve:['20:00','08:00']},'3':{day:['08:00','16:00'],eve:['16:00','00:00'],night:['00:00','08:00']}};
 const EL_SL={'2':{day:'وردية أولى (8:00 ص – 8:00 م)',eve:'وردية ثانية (8:00 م – 8:00 ص)'},'3':{day:'وردية أولى (8:00 ص – 4:00 م)',eve:'وردية ثانية (4:00 م – 12:00 ص)',night:'وردية ثالثة (12:00 ص – 8:00 ص)'}};
 function elTimes(c,sh,sys){ const t=EL_T[sys||(c&&c.sys)]; if(t){ const x=t[sh]||t.day; return {sIn:x[0],sOut:x[1]}; } return {sIn:(c&&c.sIn)||'',sOut:(c&&c.sOut)||''}; }
@@ -5495,7 +5496,7 @@ async function mountExtLabor(){
 }
 
 /* ===== طلب عمالة + الاعتماد ===== */
-function elAppr(d){ const R=EL.reqs||[], sh=d.shift||'day', same=x=>x.date===d.date&&(x.shift||'day')===sh;
+function elAppr(d){ const R=EL.reqs||[], sh=d.shift||'day', same=x=>x.date===d.date&&(x.shift||'day')===sh&&(!x.sys||!d.sys||x.sys===d.sys);
   const sp=R.filter(x=>same(x)&&x.con&&x.con===d.con), ge=R.filter(x=>same(x)&&!x.con);
   const w=x=>Math.max(0.01,+x.workers||1);
   if(sp.length){ const appr=sp.reduce((s,x)=>s+(+x.cnt||0),0), act=EL.days.filter(x=>elOk(x)&&same(x)&&x.con===d.con&&!x.absent).reduce((s,x)=>s+w(x),0); return {appr,act,extra:Math.round((act-appr)*100)/100,scope:'con'}; }
@@ -5512,19 +5513,19 @@ function elReqHtml(){ const e=(EL.reqs||[]).find(x=>x.id===EL.editReq)||null, ca
   const rows=(EL.reqs||[]).filter(x=>(!f||x.date>=f)&&(!t||x.date<=t)).sort((a,b)=>b.date.localeCompare(a.date)||String(a.shift).localeCompare(String(b.shift)));
   const form=(canAdd||(e&&canEd))?`<div style="border:1.5px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px;background:#fafbfe"><b>${e?'تعديل طلب':'طلب عمالة جديد'}</b>
    <div class="elg" style="margin-top:8px"><div><label>المقاول (اختياري)</label><select id="eq_c">${cOpts(e?e.con:'')}</select></div><div><label>تاريخ الطلب</label><input type="date" id="eq_d" value="${esc(e?e.date:'')}"></div>
-   <div><label>الوردية</label><select id="eq_sh"><option value="day" ${(!e||e.shift==='day'||!e.shift)?'selected':''}>صباحية</option><option value="eve" ${e&&e.shift==='eve'?'selected':''}>مسائية</option><option value="night" ${e&&e.shift==='night'?'selected':''}>ليلية</option></select></div>
+   <div><label>الوردية</label><select id="eq_sh">${elShOpts(null,e?elShVal(e.sys,e.shift):null)}</select></div>
    <div><label>عدد العمالة المطلوبة</label><input type="number" id="eq_n" min="0.01" step="any" value="${e?e.cnt:''}"></div><div><label>ملاحظات</label><input id="eq_t" value="${esc(e?e.note||'':'')}"></div>
    <div style="display:flex;gap:6px"><button class="btn pri" id="eq_save" type="button">${e?'حفظ التعديل':'+ تسجيل الطلب'}</button>${e?'<button class="btn" id="eq_cancel" type="button">إلغاء</button>':''}</div></div></div>`:'';
   return `<h2>طلب عمالة</h2><div class="muted" style="font-size:12.5px;margin-bottom:8px">كل طلب بيتربط تلقائي بحساب اليوميات في نفس التاريخ والوردية (ولنفس المقاول لو حددته). لو عدد العمال في الحساب زاد عن المطلوب بيظهر تنبيه في عمود «الاعتماد».</div>${form}
   ${canEd?`<label style="display:flex;gap:8px;align-items:center;margin:0 0 10px;font-size:13.5px;cursor:pointer"><input type="checkbox" id="eq_cap" ${EL.cap?'checked':''} style="width:auto"> احتساب المعتمد فقط في الحساب (الزيادة عن الطلب لا تُحسب أجرها)</label>`:''}
   <div class="elg"><div><label>من تاريخ</label><input type="date" id="eqf_f" value="${esc(f)}"></div><div><label>إلى تاريخ</label><input type="date" id="eqf_t" value="${esc(t)}"></div></div>
-  <div class="elt"><table><thead><tr><th>التاريخ</th><th>الوردية</th><th>المقاول</th><th>المطلوب</th><th>في الحساب</th><th>الاعتماد</th><th>ملاحظات</th><th></th></tr></thead><tbody>${rows.map(x=>{ const same=d=>d.date===x.date&&(d.shift||'day')===(x.shift||'day')&&(!x.con||d.con===x.con)&&!d.absent; const act=EL.days.filter(same).reduce((s,d)=>s+Math.max(0.01,+d.workers||1),0), ex=Math.round((act-x.cnt)*100)/100, has=EL.days.some(same);
+  <div class="elt"><table><thead><tr><th>التاريخ</th><th>الوردية</th><th>المقاول</th><th>المطلوب</th><th>في الحساب</th><th>الاعتماد</th><th>ملاحظات</th><th></th></tr></thead><tbody>${rows.map(x=>{ const same=d=>d.date===x.date&&(d.shift||'day')===(x.shift||'day')&&(!x.sys||!d.sys||x.sys===d.sys)&&(!x.con||d.con===x.con)&&!d.absent; const act=EL.days.filter(same).reduce((s,d)=>s+Math.max(0.01,+d.workers||1),0), ex=Math.round((act-x.cnt)*100)/100, has=EL.days.some(same);
     const st=!has?'<small class="muted">لم يُدخل حسابه بعد</small>':ex>0.001?`<span class="bad">⚠ زائد ${elM(ex)} — المعتمد ${elM(x.cnt)} فقط</span>`:ex<-0.001?`<span style="color:#a15c00;font-weight:700">ناقص ${elM(-ex)}</span>`:'<span class="ok">✓ مطابق</span>';
-    return `<tr><td>${elDate(x.date)}<br><small class="muted">${elDay(x.date)}</small></td><td>${elSh(x.shift||'day')}</td><td>${x.con?esc((cs.get(x.con)||{}).name||'—'):'<small class="muted">عام</small>'}</td><td><b>${elM(x.cnt)}</b></td><td>${has?elM(act):'—'}</td><td>${st}</td><td>${esc(x.note||'')}${x.by?`<br><small class="muted">${esc(x.by)}</small>`:''}</td><td style="white-space:nowrap">${canEd?`<button class="btn sm" data-eqe="${esc(x.id)}" type="button">تعديل</button> `:''}${canDel?`<button class="btn sm" data-eqd="${esc(x.id)}" type="button">حذف</button>`:''}</td></tr>`; }).join('')||'<tr><td colspan="8" class="muted">لا توجد طلبات في الفترة</td></tr>'}</tbody></table></div>`; }
+    return `<tr><td>${elDate(x.date)}<br><small class="muted">${elDay(x.date)}</small></td><td>${esc(elShLbl(x.sys,x.shift||'day'))}</td><td>${x.con?esc((cs.get(x.con)||{}).name||'—'):'<small class="muted">عام</small>'}</td><td><b>${elM(x.cnt)}</b></td><td>${has?elM(act):'—'}</td><td>${st}</td><td>${esc(x.note||'')}${x.by?`<br><small class="muted">${esc(x.by)}</small>`:''}</td><td style="white-space:nowrap">${canEd?`<button class="btn sm" data-eqe="${esc(x.id)}" type="button">تعديل</button> `:''}${canDel?`<button class="btn sm" data-eqd="${esc(x.id)}" type="button">حذف</button>`:''}</td></tr>`; }).join('')||'<tr><td colspan="8" class="muted">لا توجد طلبات في الفترة</td></tr>'}</tbody></table></div>`; }
 function elReqBind(){ const q=id=>$(id);
   if(q('eq_save')) q('eq_save').onclick=async()=>{ const date=q('eq_d').value, cnt=parseFloat(q('eq_n').value); if(!date||!(cnt>0)){ toast('اكتب التاريخ وعدد العمالة',true); return; }
     const id=EL.editReq||('q'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)); const old=(EL.reqs||[]).find(x=>x.id===EL.editReq);
-    try{ await BE.rcSet('extLaborReqs',id,{con:q('eq_c').value,date,shift:q('eq_sh').value,cnt,note:q('eq_t').value.trim(),by:old?old.by||'':(ME.name||ME.email||''),at:old?old.at||Date.now():Date.now()}); EL.editReq=null; toast('تم الحفظ ✓'); await mountExtLabor(); }catch(e){ toast(authMsg(e),true); } };
+    try{ await BE.rcSet('extLaborReqs',id,{con:q('eq_c').value,date,shift:elShSplit(q('eq_sh').value).shift,sys:elShSplit(q('eq_sh').value).sys,cnt,note:q('eq_t').value.trim(),by:old?old.by||'':(ME.name||ME.email||''),at:old?old.at||Date.now():Date.now()}); EL.editReq=null; toast('تم الحفظ ✓'); await mountExtLabor(); }catch(e){ toast(authMsg(e),true); } };
   if(q('eq_cancel')) q('eq_cancel').onclick=()=>{ EL.editReq=null; elRender(); };
   if(q('eq_cap')) q('eq_cap').onchange=async()=>{ try{ await BE.rcSet('extLaborReqs','_cfg',{cap:q('eq_cap').checked}); EL.cap=q('eq_cap').checked; toast('تم الحفظ ✓'); }catch(e){ toast(authMsg(e),true); q('eq_cap').checked=!!EL.cap; } };
   if(q('eqf_f')){ q('eqf_f').onchange=()=>{ EL.from=q('eqf_f').value; elRender(); }; q('eqf_t').onchange=()=>{ EL.to=q('eqf_t').value; elRender(); }; }
