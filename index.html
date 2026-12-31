@@ -6199,7 +6199,18 @@ function ocFitBoxes(d){
   const out=[]; d.querySelectorAll('.ocbox').forEach(b=>{ const c=b.firstElementChild; if(!c) return;
     c.style.zoom=''; c.style.width=''; c.classList.remove('wr'); const bw=b.clientWidth, bh=b.clientHeight, nat=c.scrollWidth+4; let best={s:0,w:nat,wr:false};
     for(let k=1;k<=4;k++){ const w=k===1?nat:Math.max(Math.ceil(nat/k)+130,420); c.classList.toggle('wr',k>1); c.style.width=w+'px'; const h=c.scrollHeight, ww=Math.max(c.scrollWidth,w); const s=Math.min(1,bw/ww,bh/h); if(s>best.s*(k===1?1:1.2)+0.001) best={s,w,wr:k>1}; }
-    c.classList.toggle('wr',best.wr); c.style.width=best.w+'px'; c.style.zoom=String(best.s); out.push(+best.s.toFixed(2)); });
+    c.classList.toggle('wr',best.wr); c.style.width=best.w+'px';
+    if(best.s>=0.45){ c.style.zoom=String(best.s); out.push(+best.s.toFixed(2)); return; }
+    // الهيكل عريض جدًا: بدل التصغير لحد ما يبقى مش مقروء، يتقسّم على أكتر من صفحة بمقياس مقروء
+    c.classList.toggle('wr',best.wr); c.style.width=best.w+'px'; c.style.zoom='';
+    const h=c.scrollHeight, ww=Math.max(c.scrollWidth,best.w), s2=Math.min(1,bh/h,0.6), pg=b.parentElement;
+    c.style.zoom=String(s2); out.push(+s2.toFixed(2));
+    const n=Math.ceil(ww*s2/bw-0.02); if(n<2||!pg||pg.querySelectorAll('.ocbox').length!==1) return;
+    b.style.justifyContent='flex-start'; const kids=[pg]; 
+    for(let i=1;i<n;i++){ const cl=pg.cloneNode(true); const cb=cl.querySelector('.ocbox'); cb.style.justifyContent='flex-start'; const cc=cb.firstElementChild; cc.style.marginRight=(-i*bw)+'px'; const t=cl.querySelector('h1,h2,.rt,.rh'); kids.push(cl); }
+    for(let i=1;i<n;i++) kids[i-1].after(kids[i]);
+    kids.forEach((k,i)=>{ const cap=k.querySelector('.ocbox'); const tag=d.createElement('div'); tag.textContent='صفحة '+(i+1)+' من '+n+' — تُقرأ من اليمين لليسار'; tag.style.cssText='font-size:10px;color:#6b6f7a;text-align:left;position:absolute;left:0;bottom:0'; k.style.position='relative'; k.appendChild(tag); });
+  });
   return out;
 }
 function ocPrint(o){
