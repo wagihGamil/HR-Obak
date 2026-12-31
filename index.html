@@ -1687,6 +1687,7 @@ function acksPages(){
     <tr><td class="lb">الوظيفة</td><td class="lft">${F('job',18)}</td></tr>
     <tr><td class="lb">الإدارة</td><td class="lft">${F('dept',18)}</td></tr>
     <tr><td class="lb">تاريخ التعيين</td><td class="lft">${F('start',12)}</td></tr>
+    <tr><td class="lb">فرقة الموظف</td><td class="lft">${['A','B','C'].map((l,i)=>`<span style="display:inline-block;margin-left:14mm"><b>${l}</b> ${CB('grp',i).replace('<td class="cb"','<span class="cb"').replace('</td>','</span>')}</span>`).join('')}</td></tr>
     <tr><td class="lb">خط السير</td><td class="lft">${F('route',16)} &nbsp; <b>المحطة:</b></td></tr>
    </table>
    <table style="margin-bottom:6px">
@@ -5152,7 +5153,7 @@ async function elSyncCons(){ if(!can('extlabor','edit')) return; try{ await elTe
 function elFac(d,c){ const si=elMin(d.sIn), so=elMin(d.sOut), hrs=+c.hours||8; if(si===null||so===null) return {f:1,sh:null}; let m=so-si; if(m<=0) m+=1440; return {f:Math.min(1,m/(hrs*60)),sh:m/60}; }
 function elOne(d,c,cnt,aIn,aOut){ const w=+c.wage||0, hrs=+c.hours||8, rate=w/(hrs*60), si=elMin(d.sIn), so=elMin(d.sOut), ai=elMin(aIn); let ao=elMin(aOut), late=0, early=0;
   let ai2=ai; if(si!==null&&ai2!==null&&si-ai2>720) ai2+=1440;
-  if(si!==null&&ai2!==null) late=Math.max(0,ai2-si);
+  if(si!==null&&ai2!==null&&!d.noLate) late=Math.max(0,ai2-si);
   { const gr=Math.max(0,+c.grace||0); if(late<=gr) late=0; else if(c.graceMode==='excess') late-=gr; }
   if(so!==null&&si!==null&&ao!==null){ let S=so; if(S<si) S+=1440; if(ao<(ai2!==null?ai2:si)) ao+=1440; early=Math.max(0,S-ao); }
   const gross=w*elFac(d,c).f*cnt, ded=Math.min(gross,(late+early)*rate*cnt); return {cnt,late,early,gross,ded,net:gross-ded}; }
@@ -5646,6 +5647,7 @@ function elDaysHtml(){ const canAdd=can('extlabor','add'), e=EL.days.find(x=>x.i
    <div><label>الحضور الفعلي</label><input type="time" id="eld_ai" value="${esc(e?e.aIn:'')}"></div><div><label>الانصراف الفعلي</label><input type="time" id="eld_ao" value="${esc(e?e.aOut:'')}"></div>
    <div><label>عدد العمال</label><input type="number" min="0.01" step="any" id="eld_n" value="${e?e.workers||1:1}"></div><div><label>ملاحظات</label><input id="eld_t" value="${esc(e?e.note||'':'')}"></div>
    <div><label><input type="checkbox" id="eld_ab" style="width:auto" ${e&&e.absent?'checked':''}> غياب (لا يُحتسب)</label></div>
+   <div><label><input type="checkbox" id="eld_nl" style="width:auto" ${e&&e.noLate?'checked':''}> عدم احتساب تأخير</label></div>
    <div style="display:flex;gap:6px"><button class="btn pri" id="eld_save" type="button">${e?'حفظ التعديل':'+ إضافة'}</button><button class="btn" id="eld_cancel" type="button">إلغاء</button></div></div>
    <div style="margin-top:6px"><b style="font-size:13px">عمال بمواعيد مختلفة</b> <span class="muted" style="font-size:12px">— لو واحد أو أكتر من العمال اتأخر أو مشي بدري أو غاب غير الباقي، أضفه هنا والباقي بيتحاسبوا على الحضور/الانصراف الفعلي اللي فوق.</span>
    <div id="eld_exl">${((e&&e.ex)||[]).map(elExRow).join('')}</div><button class="btn sm" id="eld_exadd" type="button" style="margin-top:6px">+ إضافة عامل/عمال بمواعيد مختلفة</button></div>
@@ -5675,7 +5677,7 @@ function elBind(){ const q=id=>$(id);
   if(q('eld_save')) q('eld_save').onclick=async()=>{ const con=q('eld_c').value, date=q('eld_d').value; if(!con||!date){ toast('اختر المقاول والتاريخ',true); return; }
     const ex=[...document.querySelectorAll('#eld_exl .elx')].map(r=>({cnt:Math.max(0.01,parseFloat(r.querySelector('.ex_c').value)||1),aIn:r.querySelector('.ex_i').value,aOut:r.querySelector('.ex_o').value,absent:r.querySelector('.ex_a').checked}));
     const nW=Math.max(0.01,parseFloat(q('eld_n').value)||1); if(ex.reduce((s,x)=>s+x.cnt,0)>nW+1e-9){ toast('عدد العمال بمواعيد مختلفة أكبر من إجمالي العمال',true); return; }
-    const rec={con,date,ex,shift:elShSplit(q('eld_sh').value).shift,sys:elShSplit(q('eld_sh').value).sys,sIn:q('eld_si').value,sOut:q('eld_so').value,aIn:q('eld_ai').value,aOut:q('eld_ao').value,workers:nW,note:q('eld_t').value.trim(),absent:q('eld_ab').checked};
+    const rec={con,date,ex,shift:elShSplit(q('eld_sh').value).shift,sys:elShSplit(q('eld_sh').value).sys,sIn:q('eld_si').value,sOut:q('eld_so').value,aIn:q('eld_ai').value,aOut:q('eld_ao').value,workers:nW,note:q('eld_t').value.trim(),absent:q('eld_ab').checked,noLate:q('eld_nl').checked};
     { const old=EL.days.find(x=>x.id===EL.edit); if(old&&old.paid){ if(!elApr()){ toast('اليوم ده اتصرف — التعديل عليه من صلاحية الموافقة بس',true); return; } rec.paid=true; rec.paidAt=old.paidAt; } }
     rec.by=(ME.name||ME.email||''); Object.assign(rec,aprNew('extlabor'));
     if(!rec.absent&&(!rec.sIn||!rec.sOut)){ toast('اكتب موعد الحضور والانصراف المفروض',true); return; }
@@ -10673,7 +10675,7 @@ document.addEventListener('click',e=>{
     if(CUR.mod==='insurance'){ if(INS.busy){ toast('استنى لحد ما يخلص تجهيز المرفقات',true); return; } if(!insTargets().length && !confirm('لسه ماختارتش موظف — هتتطبع الاستمارة فاضية. تكمل؟')) return; }
     if((CUR.mod==='hiring'||CUR.mod==='resign')&&Date.now()-RC_LAST>1500){ RC_LAST=Date.now(); rcSave(CUR.mod,true); } resetScale(); setTimeout(()=>window.print(),50);
   }
-  const cb=t.closest('.cb'); if(cb){ const r=+cb.dataset.r,c=+cb.dataset.c; if(CK[r]===c) delete CK[r]; else CK[r]=c;
+  const cb=t.closest('.cb'); if(cb){ const r=isNaN(+cb.dataset.r)?cb.dataset.r:+cb.dataset.r,c=+cb.dataset.c; if(CK[r]===c) delete CK[r]; else CK[r]=c;
     document.querySelectorAll(`.cb[data-r="${r}"]`).forEach(x=>x.firstElementChild.classList.toggle('on',CK[r]===+x.dataset.c)); }
   const pg=t.closest('[data-pg]'); if(pg){ INS.page+=+pg.dataset.pg; renderReport(); }
   if(t.closest('#rp_reload')){ insLoad(true).then(renderReport).catch(()=>{}); }
