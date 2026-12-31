@@ -10561,7 +10561,7 @@ function dtNoteRender(){ const el=$('dtn'); if(!el) return; const L=DT.notes||[]
   el.hidden=false; el.innerHTML=`<h3>🔔 إشعارات المهام <small><button type="button" class="clr" id="dtn_clr">مسح الكل</button></small></h3>${L.slice(0,12).map(n=>`<div class="dti"><button type="button" data-dn="${esc(n.id)}" title="إخفاء">✕</button><div class="dn"><b>${esc(n.byName||'مستخدم')}</b> أنهى: ${esc(n.title)}<small>${esc(tm(n.at))}</small></div></div>`).join('')}${L.length>12?`<div class="dtm">+ ${L.length-12} إشعار تاني</div>`:''}`;
   el.querySelectorAll('[data-dn]').forEach(b=>b.onclick=async()=>{ try{ await BE.tkNoteDel(b.dataset.dn); DT.notes=DT.notes.filter(x=>x.id!==b.dataset.dn); dtNoteRender(); }catch(e){ toast(authMsg(e),true); } });
   $('dtn_clr').onclick=async()=>{ try{ await Promise.all((DT.notes||[]).map(n=>BE.tkNoteDel(n.id))); DT.notes=[]; dtNoteRender(); }catch(e){ toast(authMsg(e),true); } }; }
-function dtRender(){ const el=$('dtw'); if(!el) return; const day=dtDay(), L=DT.items.filter(t=>!t.rec||!t.due||t.due<=day).sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999')));
+function dtRender(){ const el=$('dtw'); if(!el) return; const day=dtDay(), L=DT.items.filter(t=>!t.rec||!t.due||t.due<=day).sort((a,b)=>(Math.max(+b.asAt||0,+b.createdAt||0)-Math.max(+a.asAt||0,+a.createdAt||0))||String(a.due||'9999').localeCompare(String(b.due||'9999')));
   if(!L.length){ el.hidden=true; return; } const dn=t=>t.rec?t.lastDone===day:!!t.done, open=L.filter(t=>!dn(t)), done=L.filter(dn);
   const it=(t,ok)=>`<div class="dti${ok?' ok':''}"><button type="button" data-dt="${esc(t.id)}" data-on="${ok?0:1}" title="${ok?'إلغاء':'تم'}">${ok?'✓':''}</button><div class="dn"><span>${esc(t.title)}</span>${t.notes?`<small>${esc(t.notes)}</small>`:''}${!t.rec&&t.due?`<small${!ok&&t.due<day?' style="color:#fecaca;font-weight:700"':''}>${!ok&&t.due<day?'⚠ متأخر · ':'📅 '}${esc(t.due.split('-').reverse().join('/'))}</small>`:''}</div></div>`;
   el.hidden=false; el.innerHTML=`<h3>📋 مهامك <small>${done.length} / ${L.length} تم</small></h3><div class="dtl">${open.map(t=>it(t,0)).join('')}</div>${open.length?'':'<div class="dtm">✅ خلّصت كل مهامك المفتوحة</div>'}${done.length?`<details ${open.length?'':'open'}><summary class="dtm" style="cursor:pointer">المنتهية النهارده (${done.length})</summary>${done.map(t=>it(t,1)).join('')}</details>`:''}`;
@@ -13316,7 +13316,7 @@ window.deleteStAuth = id => {
 function tkVisible(t) { return !!P && (P.role === 'admin' || (t.assignees || []).length > 0 || t.createdBy === P.uid || String(t.id).startsWith('gcal_')); }
 S.tasks = [];
 const tkToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
-const tkCr = x => +((x.raw && x.raw.createdAt) || 0) || 0;
+const tkCr = x => Math.max(+((x.raw && x.raw.createdAt) || 0) || 0, +((x.raw && x.raw.asAt) || 0) || 0);
 function tkItems() {
   const today = tkToday();
   const mine = S.tasks.filter(t => !t.id.startsWith('gcal_')).map(t => t.rec
@@ -13440,7 +13440,7 @@ function renderTasks() {
   const vw = $('tk-view'); if (!vw._i) { vw._i = 1; try { vw.value = localStorage.getItem('tk_view') || 'emp'; } catch (e) { } if (!vw.value) vw.value = 'emp'; vw.addEventListener('change', () => { try { localStorage.setItem('tk_view', vw.value); } catch (e) { } renderTasks(); }); }
   const empV = isAdmin() && vw.value === 'emp'; $('tk-sort').classList.toggle('hidden', empV);
   const man = tkManual() && !empV; $('tk-sort').value = tkManual() ? 'manual' : 'auto';
-  if (man) { const ix = x => { const i = TK_ORD.indexOf(tkKey(x)); return i < 0 ? -1 : i; }; rows.sort((a, b) => (a.done - b.done) || (ix(a) - ix(b)) || (tkCr(b) - tkCr(a))); }
+  if (man) { const ix = x => { const i = TK_ORD.indexOf(tkKey(x)); return i < 0 ? -1 : i; }; const fr = x => tkCr(x) > TK_ORD_AT ? 1 : 0; rows.sort((a, b) => (a.done - b.done) || (fr(b) - fr(a)) || (fr(a) && fr(b) ? tkCr(b) - tkCr(a) : 0) || (ix(a) - ix(b)) || (tkCr(b) - tkCr(a))); }
   TK_ROWS = rows;
   const tkCard = x => {
     const dueCls = x.late ? 'bg-rose-100 text-rose-700' : x.today ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600';
@@ -13507,12 +13507,12 @@ function tkRel(x) {
   return n < 0 ? ` — متأخرة ${-n} يوم` : n === 0 ? ' — اليوم' : n === 1 ? ' — غدًا' : ` — بعد ${n} يوم`;
 }
 ['tk-filter', 'tk-src'].forEach(id => $(id).addEventListener('change', renderTasks));
-let TK_ORD = [], TK_COL = {};
+let TK_ORD = [], TK_COL = {}, TK_ORD_AT = 0;
 const tkKey = x => x.kind + ':' + x.id;
 const tkManual = () => { try { return localStorage.getItem('tk_sort') === 'manual'; } catch (e) { return false; } };
 $('tk-sort').addEventListener('change', () => { try { localStorage.setItem('tk_sort', $('tk-sort').value); } catch (e) { } renderTasks(); });
-async function tkLoadOrd() { try { const sn = await getDoc(doc(db, 'taskPrefs', P.uid)); TK_ORD = (sn.exists() && sn.data().order) || []; } catch (e) { TK_ORD = []; } renderTasks(); }
-async function tkSaveOrd(visible) { const keep = TK_ORD.filter(k => !visible.includes(k)); TK_ORD = visible.concat(keep); try { await _setDoc(doc(db, 'taskPrefs', P.uid), { order: TK_ORD.slice(0, 600), at: Date.now() }); } catch (e) { toast('تعذر حفظ الترتيب', 'error'); } }
+async function tkLoadOrd() { try { const sn = await getDoc(doc(db, 'taskPrefs', P.uid)); TK_ORD = (sn.exists() && sn.data().order) || []; TK_ORD_AT = (sn.exists() && +sn.data().at) || 0; } catch (e) { TK_ORD = []; } renderTasks(); }
+async function tkSaveOrd(visible) { const keep = TK_ORD.filter(k => !visible.includes(k)); TK_ORD = visible.concat(keep); TK_ORD_AT = Date.now(); try { await _setDoc(doc(db, 'taskPrefs', P.uid), { order: TK_ORD.slice(0, 600), at: Date.now() }); } catch (e) { toast('تعذر حفظ الترتيب', 'error'); } }
 function tkDragInit() {
   const box = $('tk-list'); if (box._dnd) return; box._dnd = true;
   box.addEventListener('pointerdown', e => {
@@ -13584,7 +13584,8 @@ $('tk-form').addEventListener('submit', async e => {
     await setDoc(ref, { title: $('tk-title').value.trim(), due: $('tk-due').value, notes: $('tk-notes').value.trim(),
       assignees: _as,
       rec: $('tk-rec').checked, remind: parseInt($('tk-rem').value) || 0, ...(old && old.lastDone ? { lastDone: old.lastDone, lastDoneAt: old.lastDoneAt || 0 } : {}), ...(old && old.doneDates ? { doneDates: old.doneDates } : {}),
-      done: old && !$('tk-rec').checked ? !!old.done : false, doneAt: old && old.doneAt ? old.doneAt : 0, doneByName: old && old.doneByName ? old.doneByName : '', createdAt: old ? old.createdAt : Date.now(), createdBy: old ? old.createdBy : P.uid });
+      done: old && !$('tk-rec').checked ? !!old.done : false, doneAt: old && old.doneAt ? old.doneAt : 0, doneByName: old && old.doneByName ? old.doneByName : '', createdAt: old ? old.createdAt : Date.now(), createdBy: old ? old.createdBy : P.uid,
+      asAt: (!old || _as.some(x => !((old.assignees || []).includes(x)))) ? Date.now() : (old.asAt || 0) });
     toast(id ? 'تم تعديل المهمة' : 'تمت إضافة المهمة', 'success'); window.resetTaskForm();
     if (window.ntCfg) window.ntCfg().then(cf => { if (cf.url && cf.taskAuto !== false) { const prev = (old && old.assignees) || []; const added = _nt.as.filter(x => !prev.includes(x) && x !== P.uid); if (added.length) tkNotify(_nt, added, false); } });
   } catch (err) { toast(errMsg(err), 'error'); }
