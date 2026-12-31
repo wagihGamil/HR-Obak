@@ -5155,7 +5155,7 @@ function elOne(d,c,cnt,aIn,aOut){ const w=+c.wage||0, hrs=+c.hours||8, rate=w/(h
   let ai2=ai; if(si!==null&&ai2!==null&&si-ai2>720) ai2+=1440;
   if(si!==null&&ai2!==null&&!d.noLate) late=Math.max(0,ai2-si);
   { const gr=Math.max(0,+c.grace||0); if(late<=gr) late=0; else if(c.graceMode==='excess') late-=gr; }
-  if(so!==null&&si!==null&&ao!==null){ let S=so; if(S<si) S+=1440; if(ao<(ai2!==null?ai2:si)) ao+=1440; early=Math.max(0,S-ao); }
+  if(so!==null&&si!==null&&ao!==null&&!d.noEarly){ let S=so; if(S<si) S+=1440; if(ao<(ai2!==null?ai2:si)) ao+=1440; early=Math.max(0,S-ao); }
   const gross=w*elFac(d,c).f*cnt, ded=Math.min(gross,(late+early)*rate*cnt); return {cnt,late,early,gross,ded,net:gross-ded}; }
 function elCalc(d,c){ const w=+c.wage||0, n=Math.max(0.01,+d.workers||1);
   if(d.absent) return {late:0,early:0,gross:0,ded:0,net:0,absent:true,n,groups:[],absN:n};
@@ -5647,7 +5647,8 @@ function elDaysHtml(){ const canAdd=can('extlabor','add'), e=EL.days.find(x=>x.i
    <div><label>الحضور الفعلي</label><input type="time" id="eld_ai" value="${esc(e?e.aIn:'')}"></div><div><label>الانصراف الفعلي</label><input type="time" id="eld_ao" value="${esc(e?e.aOut:'')}"></div>
    <div><label>عدد العمال</label><input type="number" min="0.01" step="any" id="eld_n" value="${e?e.workers||1:1}"></div><div><label>ملاحظات</label><input id="eld_t" value="${esc(e?e.note||'':'')}"></div>
    <div><label><input type="checkbox" id="eld_ab" style="width:auto" ${e&&e.absent?'checked':''}> غياب (لا يُحتسب)</label></div>
-   <div><label><input type="checkbox" id="eld_nl" style="width:auto" ${e&&e.noLate?'checked':''}> عدم احتساب تأخير</label></div>
+   ${ME&&ME.isAdmin?`<div><label><input type="checkbox" id="eld_nl" style="width:auto" ${e&&e.noLate?'checked':''}> عدم احتساب تأخير</label></div>
+   <div><label><input type="checkbox" id="eld_ne" style="width:auto" ${e&&e.noEarly?'checked':''}> عدم احتساب خروج مبكر</label></div>`:''}
    <div style="display:flex;gap:6px"><button class="btn pri" id="eld_save" type="button">${e?'حفظ التعديل':'+ إضافة'}</button><button class="btn" id="eld_cancel" type="button">إلغاء</button></div></div>
    <div style="margin-top:6px"><b style="font-size:13px">عمال بمواعيد مختلفة</b> <span class="muted" style="font-size:12px">— لو واحد أو أكتر من العمال اتأخر أو مشي بدري أو غاب غير الباقي، أضفه هنا والباقي بيتحاسبوا على الحضور/الانصراف الفعلي اللي فوق.</span>
    <div id="eld_exl">${((e&&e.ex)||[]).map(elExRow).join('')}</div><button class="btn sm" id="eld_exadd" type="button" style="margin-top:6px">+ إضافة عامل/عمال بمواعيد مختلفة</button></div>
@@ -5677,7 +5678,8 @@ function elBind(){ const q=id=>$(id);
   if(q('eld_save')) q('eld_save').onclick=async()=>{ const con=q('eld_c').value, date=q('eld_d').value; if(!con||!date){ toast('اختر المقاول والتاريخ',true); return; }
     const ex=[...document.querySelectorAll('#eld_exl .elx')].map(r=>({cnt:Math.max(0.01,parseFloat(r.querySelector('.ex_c').value)||1),aIn:r.querySelector('.ex_i').value,aOut:r.querySelector('.ex_o').value,absent:r.querySelector('.ex_a').checked}));
     const nW=Math.max(0.01,parseFloat(q('eld_n').value)||1); if(ex.reduce((s,x)=>s+x.cnt,0)>nW+1e-9){ toast('عدد العمال بمواعيد مختلفة أكبر من إجمالي العمال',true); return; }
-    const rec={con,date,ex,shift:elShSplit(q('eld_sh').value).shift,sys:elShSplit(q('eld_sh').value).sys,sIn:q('eld_si').value,sOut:q('eld_so').value,aIn:q('eld_ai').value,aOut:q('eld_ao').value,workers:nW,note:q('eld_t').value.trim(),absent:q('eld_ab').checked,noLate:q('eld_nl').checked};
+    const rec={con,date,ex,shift:elShSplit(q('eld_sh').value).shift,sys:elShSplit(q('eld_sh').value).sys,sIn:q('eld_si').value,sOut:q('eld_so').value,aIn:q('eld_ai').value,aOut:q('eld_ao').value,workers:nW,note:q('eld_t').value.trim(),absent:q('eld_ab').checked};
+    { const old0=EL.days.find(x=>x.id===EL.edit)||{}; rec.noLate=q('eld_nl')?q('eld_nl').checked:!!old0.noLate; rec.noEarly=q('eld_ne')?q('eld_ne').checked:!!old0.noEarly; }
     { const old=EL.days.find(x=>x.id===EL.edit); if(old&&old.paid){ if(!elApr()){ toast('اليوم ده اتصرف — التعديل عليه من صلاحية الموافقة بس',true); return; } rec.paid=true; rec.paidAt=old.paidAt; } }
     rec.by=(ME.name||ME.email||''); Object.assign(rec,aprNew('extlabor'));
     if(!rec.absent&&(!rec.sIn||!rec.sOut)){ toast('اكتب موعد الحضور والانصراف المفروض',true); return; }
