@@ -5536,7 +5536,7 @@ function elReqBind(){ const q=id=>$(id);
   document.querySelectorAll('[data-eqe]').forEach(b=>b.onclick=()=>{ EL.editReq=b.dataset.eqe; elRender(); window.scrollTo({top:0,behavior:'smooth'}); });
   document.querySelectorAll('[data-eqd]').forEach(b=>b.onclick=async()=>{ if(!confirm('حذف الطلب؟')) return; try{ await BE.rcDel('extLaborReqs',b.dataset.eqd); toast('تم الحذف'); mountExtLabor(); }catch(e){ toast(authMsg(e),true); } }); }
 
-function elTabs(){ const t=[{k:'days',t:'حساب اليوميات',on:EL.tab==='days'},{k:'req',t:'طلب عمالة',on:EL.tab==='req'},{k:'pen',t:'الجزاءات والخصومات',on:EL.tab==='pen'},{k:'adv',t:'السلف',on:EL.tab==='adv'},{k:'tel',t:'📞 أرقام المقاولين',on:EL.tab==='tel'}]; if(can('extlabor','edit')) t.push({k:'cfg',t:'التهيئة (المقاولين)',on:EL.tab==='cfg'}); hdrTabs(t,k=>{ EL.tab=k; EL.edit=null; EL.editReq=null; if(k==='tel'){ elTelLoad().then(elRender); } else elRender(); }); }
+function elTabs(){ const t=[{k:'days',t:'حساب اليوميات',on:EL.tab==='days'},{k:'req',t:'طلب عمالة',on:EL.tab==='req'},{k:'pen',t:'الجزاءات والخصومات',on:EL.tab==='pen'},{k:'adv',t:'السلف',on:EL.tab==='adv'},{k:'tel',t:'📞 أرقام المقاولين',on:EL.tab==='tel'},{k:'ct',t:'📝 تعاقد',on:EL.tab==='ct'}]; if(can('extlabor','edit')) t.push({k:'cfg',t:'التهيئة (المقاولين)',on:EL.tab==='cfg'}); hdrTabs(t,k=>{ EL.tab=k; EL.edit=null; EL.editReq=null; if(k==='tel'){ elTelLoad().then(elRender); } else if(k==='ct'){ Promise.all([elTelLoad(),elCtLoad()]).then(elRender); } else elRender(); }); }
 const elAdvOpt=()=>({key:'el',col:'extLaborAdv',label:'المقاول',refs:EL.cons.map(c=>({id:c.id,name:c.name})),canAdd:can('extlabor','add')||can('extlabor','edit'),canDel:can('extlabor','edit')});
 function elAdvLeft(rows,cv){ const per=new Map(), cons=new Set(), pn=new Map(); rows.forEach(x=>{ cons.add(x.d.con); if(!x.d.paid) per.set(x.d.con,(per.get(x.d.con)||0)+x.r.net); }); elPens(cv).forEach(p=>{ if(!p.paid) pn.set(p.con,(pn.get(p.con)||0)+(+p.amt||0)); }); let bal=0,take=0; cons.forEach(c=>{ const b=advBal(ADV.el,c).bal; if(b>0){ bal+=b; take+=Math.min(b,Math.max(0,(per.get(c)||0)-(pn.get(c)||0))); } }); return {bal:advR(bal),take:advR(take)}; }
 /* ---- الجزاءات والخصومات ---- */
@@ -5625,7 +5625,120 @@ function elTelBind(){ const q=id=>document.getElementById(id);
     }catch(e){ toast(authMsg(e)||String(e.message||e),true); } };
   if(q('tl_xl')) q('tl_xl').onclick=async()=>{ try{ await loadXLSX(); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['المقاول','التليفون','رقم تاني','قيمة اليومية','عدد ساعات العمل','تاريخ مباشرة التوريد','الحالة','لينك جروب الطلب','العنوان','ملاحظات'],...(EL.tel||[]).map(c=>[c.name||'',c.phone||'',c.phone2||'',c.rate==null?'':c.rate,c.hours==null?'':c.hours,elDt(c.start),elAct(c)?'نشط':'غير نشط',elUrl(c.grp),c.addr||'',c.note||''])]),'المقاولين'); XLSX.writeFile(wb,'أرقام_المقاولين.xlsx'); }catch(e){ toast(String(e.message||e),true); } };
 }
-function elRender(){ elTabs(); $('view').innerHTML=`<div class="card" id="elx">${EL.tab==='tel'?elTelHtml():EL.tab==='cfg'?elCfgHtml():EL.tab==='req'?elReqHtml():EL.tab==='adv'?'<h2>سلف المقاولين</h2><div id="advbox_el"></div>':EL.tab==='pen'?elPenHtml():elDaysHtml()}</div>`; if(EL.tab==='tel') elTelBind(); else if(EL.tab==='req') elReqBind(); else if(EL.tab==='pen') elPenBind(); else if(EL.tab==='adv'){ const b=$('advbox_el'), o=elAdvOpt(); b.innerHTML=advHtml(o); advBind(o,b); } else elBind(); }
+/* ===== تابة «تعاقد» — عقد تقديم خدمات (توريد عمالة) ===== */
+const KT_SEC=[
+{id:'hd',h:'',t:`إنه في يوم {{date_day}} الموافق {{date_s}}
+
+أولاً: السادة / شركة أوباك الصناعات الغذائية (ش.ذ.م.م) بموجب سجل تجاري رقم 213443 سجل تجاري استثمار القاهرة والكائن مقرها / المصنع رقم ( 161 أ) – منطقة (الصناعات الكيميائية) – شمال طريق القطامية – العين السخنة – التجمع الثالث – القاهرة الجديدة، ويمثلها في هذا العقد السيد / مؤيد عمر طلس – الجنسية: مصري، ويحمل رقم قومي: 2780402880063 بصفته مدير الشركة.
+
+ثانياً: السادة / {{c_name}}
+الجنسية: {{c_nat}} – ويحمل رقم قومي: {{c_id}}
+ومقيم في: {{c_addr}}
+
+حيث أن شركة أوباك للصناعات الغذائية تعمل في جمهورية مصر العربية، ونشاطها إقامة وتشغيل مصنع محطة لفرز وتدريج وتشميع وتعبئة وتغليف وتجميد البطاطس والخضروات والفواكه والحاصلات الزراعية ويشار إليها في هذا العقد بالطرف الأول.
+
+وحيث أن الطرف الثاني متخصص في توريد العمالة المتخصصة ولديها كافة الإمكانيات اللازمة لتنفيذ عملية التعبئة والفرز والنظافة ويشار اليها ف هذا العقد بالطرف الثاني.
+
+ورغبة من الطرف الأول في أن يقوم الطرف الثاني بتنفيذ عملية التعبئة والفرز وجميع الأعمال المسندة إليه من الطرف الأول، وذلك وفقاً للشروط الآتية:`},
+{id:'a1',h:'البند الأول',t:`يعتبر التمهيد السابق جزء لا يتجزأ من هذا العقد.`},
+{id:'a2',h:'البند الثاني',t:`يقر ويلتزم الطرف الثاني بتنفيذ عملية التعبئة والفرز والتحميل وجميع الأعمال المسندة إليه من الطرف الأول وذلك اعتباراً من يوم {{start_day}} الموافق {{start_s}} وذلك بمقر الطرف الأول أو اي مكان يحدده الطرف الأول.
+
+كما يقر ويلتزم الطرف الثاني بأن لديه عمالة يتمتعون بالكفاءة والأمانة والمهارة المطلوبة لطبيعة الأعمال المسندة إليهم، علما بأن هذا العقد لا يمثل علاقة عمل من أي نوع بين الطرف الاول والعمال الذين سوف يتم توريدهم بمعرفة الطرف الثاني وأن علاقة الاشراف الاداري المباشر على العمال محل هذا العقد مكفولة لصالح الطرف الثاني.`},
+{id:'a3',h:'البند الثالث',t:`يلتزم الطرف الثاني بدفع الأجور والضرائب والتأمينات بكافة أنواعها الخاصة بالعمالة المنوطة بتنفيذ الأعمال موضوع هذا التعاقد، والموضحة تفصيلاً بالتمهيد والبند الخاص بهذا العقد.`},
+{id:'a4',h:'البند الرابع',t:`الشركة غير مسئولة عن أي إصابة تحدث للعامل خلال فترة عمله في المصنع ولا يتم الرجوع على الشركة بأي نوع من أنواع التعويضات على الشركة.
+ويضمن الطرف الثاني عدم تعرض أي عامل من العمال التابعين للطرف الأول سواء بثمة مطالبات أو مستحقات أو تعويضات أيا كان نوعها.`},
+{id:'a5',h:'البند الخامس',t:`اتفق الطرفان على أن يتم محاسبة الطرف الثاني وفقاً للآتي:
+يلتزم الطرف الثاني بتنفيذ عملية التعبئة والفرز والتصنيف والتحميل واي اعمال اخري مثل النظافة المسندة إليه من الطرف الأول على أن يتقدم الطرف الثاني بالفواتير الخاصة بالعمليات المسندة اليه في نهاية كل شهر على أن يتم سداد الفواتير من واقع الكشوف المعتمدة من إدارة الأمن لدى الطرف الأول، على أن يكون موضح بالفاتورة المقدمة من الطرف الثاني عدد القائمين بتنفيذ الأعمال المسندة له، وموقع الأعمال بالمصنع ، ويتم المحاسبة يوماً بعد يوم من تاريخ تقديم الخدمة، وتاريخ الفاتورة، وتصرف في اليوم العاشر.
+
+وعلى سبيل المثال فاتورة السبت تسلم الى الشركة في الأحد، وتسدد يوم الاثنين، تقدم الفواتير إلى إدارة الشركة للحساب والمراجعة للاعتماد والصرف.
+
+على أن يتم خصم الضرائب المقررة قانوناً طبقاً للقانون رقم 91 لسنة 2005 وتعديلاته من الطرف الثاني ويتم توريدها للمأمورية الضريبية الخاصة بالطرف الثاني.`},
+{id:'a6',h:'البند السادس',t:`اتفق الطرفان على أحقية الطرف الأول في رفض دخول أي عامل من قبل الطرف الثاني يرى الطرف الأول عدم مناسبته لأداء الأعمال المنوطة به بالطرف الثاني داخل المصنع دون أحقية للطرف الثاني في الاعتراض على ذلك، على التزام الطرف الثاني بتوفير بديل مناسب عن العامل الغير مناسب .
+
+على الطرف الثاني التنبيه على كافة العاملين لديه باتباع كافة وسائل السلامة والصحة المهنية التي تطبقها الطرف الأول، وفي حالة مخالفة أي من العاملين لدية لتلك التعليمات يحق لطرف الاول تطبيق الجزاءات المقررة وفقا لتعليمات وسياسة الطرف الاول، وفي حالة الجزاءات المالية يحق لطرف الاول يخصمها من مستحقات الطرف الثاني، في أول مطالبة مستحقة دون ثمة اعتراض من قبل الطرف الثاني.`},
+{id:'a7',h:'البند السابع',t:`الطرف الثاني مسئول مسئولية كاملة عن كافة العاملين التابعين له في كافة النواحي القانونية بما في ذلك (التأمينية والصحية والضريبية والجنائية ... إلخ) أمام الجهات المختصة فضلاً عن مسئوليته قبل الغير عن ثمة أخطاء يقترفها تابعيه تنفيذا لهذا التعاقد دون أي مسئولية على عاتق الطرف الأول.`},
+{id:'a8',h:'البند الثامن',t:`يلتزم الطرف الثاني بتنفيذ ما ورد في قرار وزير القوى العاملة والهجرة رقم 168 لسنة 2007 من حيث قيد جميع العمالة الغير منظمة التابعين له والخاصة بتنفيذ هذا العقد بالسجلات الخاصة بوحدات تشغيل العمالة غير المنتظمة التابعة لمديرية القوى العاملة والهجرة.`},
+{id:'a9',h:'البند التاسع',t:`يلتزم الطرف الثاني بتوفير كزلك للعمال (جزم للعمال) التابعين له والقائمين بتنفيذ هذا العقد كلا حسب طبيعة عمله، ويعد الطرف الثاني مسئولاً عن تسليم هذه المهمات للعاملين التابعين له، وفي حالة عدم التزام الطرف الثاني بتوفير مهمات السلامة والصحة المهنية يقوم الطرف الأول بتوفيرها للعاملين التابعين للطرف الثاني خصماً من مستحقات الطرف الثاني لدى الطرف الأول.
+
+كما يلتزم الطرف الثاني بتوفير الشهادات الصحية والتقارير والشهادات الأولية التي تقر بسلامة وصحة لعامل البدنية.
+
+كما يلتزم الطرف الثاني بنقل العاملين التابعين له لمقر عملهم لدى الطرف الأول، ويعتبر هو المسئول مسئولية قانونية عن نقل العمالة التابعة له وتوفير الزي المميز والموحد لهم داخل مصنع الطرف الأول.`},
+{id:'a10',h:'البند العاشر',t:`يتعهد الطرف الثاني بأن يكون العاملين التابعين له مؤهلين فنيا وتعليميا ويلتزم بتوفير عمال على قدر عالٍ من حسن السير والسلوك ملتزمين بالأخلاق الجيدة، لتوافق مع طبيعة العمل المنوط به بتنفيذ هذا العقد على أن يكونوا جميعا ملتزمين بالتعليمات التي يصدرها الطرف الأول لتحسين سير العمل، كما يضمن الطرف الثاني حق الطرف الاول في متابعة أعماله وأعمال التابعيين له في تنفيذ هذا العقد، كما يلتزم الطرف الثاني بموافاة الطرف الأول بصحيفة الحالة الجنائية وصورة بطاقة الرقم القومي لكافة العاملين التابعين له.`},
+{id:'a11',h:'البند الحادي عشر',t:`الطرف الثاني مسئول مسئولية كاملة عن جميع العمالة التابعة والتي تقوم بتنفيذ الأعمال الخاصة بموضوع التعاقد، ويلتزم بتعويض الطرف الاول عن ثمة تلف جزئي او كلي -لا قدر الله- يتسبب فيها عماله القائيمين بالاعمال المنوظه بها الطرف الثاني ويتم خصم قيمتها من المستحقات عند أول مطالبة ماليه لدى الطرف الاول دون ثمة اعتراض من الطرف الثاني.`},
+{id:'a12',h:'البند الثاني عشر',t:`يلتزم الطرف الثاني بالمعايير التالية:
+
+أن تتطابق أنشطته مع جميع المتطلبات القانونية، وفرض الرسوم من جانب السلطات المختصة، والقواعد الداخلية للطرف الاول، لا سيما في ما يتعلق بتداول وتخزين المواد الخطرة ، أي استخدام المعدات بها فيما معدات الوقاية الشخصية والأدوات والآلات.
+
+أن تحترم أنشطته المطلبات الخاصة بمواقع الإنتاج، ويجب إخطار الطرف الأول فوراً والتنسيق معه قبل القيام في أي أنشطة قد تكون خطيرة أو مؤثرة على السلامة والصحة المهنية والبيئة.
+
+أن يلتزم الطرف الثاني بتوظيف موظفين مؤهلين من حيث التعليم والتدريب للوصول إلى التوافق التام مع متطلبات الطرف الأول.
+
+الإبلاغ عن أي حالات عدم توافق مع متطلبات الطرف الاول بما فيها الحوادث على سبيل المثال الانسكابات والاصابات وغيرها والدعم الكامل للتحقيقات من جانب الطرف الاول،
+
+أن يقبل الطرف الثاني حقوق الطرف الاول في مراقبة أعماله مع متطلباتها
+
+التزامه بالسرة (بقدر ما لا يتعارض مع المتطلبات القانونية المحلية)
+
+يتحمل الطرف الثاني جميع النتائج المترتبة على عدم التوافق مع متطلبات القانون، وفرض رسوم من جانب السلطات المختصة أو قواعد الطرف الاول الداخلية`},
+{id:'a13',h:'البند الثالث عشر',t:`مدة هذا العقد {{dur_txt}} تبدأ من {{start_s}} حتى يوم الموافق {{end_s}}
+
+وينتهي على أنه يحق للطرف الاول انهاء هذا العقد قبل انتهاء مدته على ان يقوم الطرف الاول بإخطار الطرف الثاني قبل موعد الانتهاء بمودة خمس ايام على الاقل، فضلا عن عدم احقية الطرف الثاني بالرجوع الى الطرف الاول بثمة متطلبات او تعويضات ناجمة عن هذا الانهاء.`},
+{id:'a14',h:'البند الرابع عشر',t:`اتفق طرفي هذا العقد على اتخاذها العنوان المذكور بصدر هذا العقد موطناً مختاراً لهما، وأن كل إعلان أو إخطار مكاتبات توجه على هذا الاعلان يعتبر صحيحا ونافذ، وفي حالة تغيير أيا من طرفي هذا العقد لموطنه المختار فعليه أن يخطار الطرف الاول الاخر بتغيير محله المختار وذلك بموجب خطاب مسجل بعلم الموصول .`},
+{id:'a15',h:'البند الخامس عشر',t:`اتفق الطرفان على أن أجر العامل الوردية {{hrs}} ساعة {{rate_f}} جنيه للبنت (فقط {{rate_f_w}} جنيهاً مصرياً لا غير)، وأجر العامل الوردية {{hrs}} ساعة {{rate_m}} جنيه للولد (فقط {{rate_m_w}} جنيهاً مصرياً لا غير). وإذا عمل لـ {{hrs8}} ساعات تكون اليومية {{rate8}} جنيه للولد والبنت.`},
+{id:'a16',h:'البند السادس عشر',t:`يخضع هذا العقد في تفسيره أو تنفيذه او تنفيذ او تفسير أي بند من بنوده لأحكام القوانين المعمول بها والسارية في جمهورية مصر العربية.
+
+كما اتفق أطراف العقد أن تختص محكمة القاهرة الجديدة الكلية وجزئيتها بالفصل في أي نزاع ينشأ حول هذا العقد أو تنفيذه أو تفسيره.`},
+{id:'a17',h:'البند السابع عشر',t:`تحرر هذا العقد من نسختين بيد كل طرف نسخة للعمل بموجبها عند اللزوم.`}
+];
+const KT_KEYS=[['date_day','يوم التعاقد'],['date_s','تاريخ التعاقد'],['c_name','اسم الطرف الثاني'],['c_nat','الجنسية'],['c_id','الرقم القومي'],['c_addr','محل الإقامة'],['start_day','يوم بدء التنفيذ'],['start_s','تاريخ بدء التنفيذ'],['end_s','تاريخ انتهاء العقد'],['dur_txt','مدة العقد'],['hrs','ساعات الوردية'],['rate_m','أجر الولد'],['rate_m_w','أجر الولد كتابةً'],['rate_f','أجر البنت'],['rate_f_w','أجر البنت كتابةً'],['hrs8','ساعات الوردية القصيرة'],['rate8','أجر الوردية القصيرة']];
+const KT_DAYS=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const KT={con:'',ov:{},ovLoaded:false,editTpl:false,d:{}};
+function kctWords(n){ n=Math.floor(+n||0); if(n<=0) return 'صفر'; const U=['','واحد','اثنين','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة'],T=['عشرة','أحد عشر','اثني عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'],TN=['','','عشرين','ثلاثين','أربعين','خمسين','ستين','سبعين','ثمانين','تسعين'],H=['','مائة','مائتين','ثلاثمائة','أربعمائة','خمسمائة','ستمائة','سبعمائة','ثمانمائة','تسعمائة'];
+  const b=x=>{ const p=[]; const h=Math.floor(x/100), r=x%100; if(h) p.push(H[h]); if(r){ if(r<10) p.push(U[r]); else if(r<20) p.push(T[r-10]); else { const u=r%10,t=Math.floor(r/10); p.push(u?U[u]+' و'+TN[t]:TN[t]); } } return p.join(' و'); };
+  const th=Math.floor(n/1000), r=n%1000, out=[]; if(th){ out.push(th===1?'ألف':th===2?'ألفين':th<=10?b(th)+' آلاف':b(th)+' ألف'); } if(r) out.push(b(r)); return out.join(' و'); }
+const kctDt=s=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||''); return m?new Date(+m[1],+m[2]-1,+m[3]):null; };
+const kctFmt=d=>d?`${d.getDate()} / ${d.getMonth()+1} / ${d.getFullYear()}`:'';
+const kctIso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function kctDef(c){ const t=(EL.tel||[]).find(x=>x.id===c.tid)||{}, w=+c.wage||+t.rate||0, td=kctIso(new Date()); return {c_name:c.name||'',c_nat:'مصري',c_id:'',c_addr:t.addr||'',date:td,start:t.start||td,dur:12,hrs:+c.hours||+t.hours||12,rate_m:w||'',rate_f:w||'',hrs8:8,rate8:w&&(+c.hours||+t.hours||12)?Math.round(w*8/(+c.hours||+t.hours||12)):''}; }
+function kctData(c){ return {...kctDef(c),...(c.ct||{}),...(KT.d&&KT.d.__id===c.id?KT.d.v:{})}; }
+function kctVars(v){ const d=kctDt(v.date), s=kctDt(v.start), dur=Math.max(1,parseInt(v.dur)||12); let e=null; if(s){ e=new Date(s.getFullYear(),s.getMonth()+dur,s.getDate()); e.setDate(e.getDate()-1); }
+  const W=x=>(+x>0?kctWords(x):''), N=x=>(x===''||x==null?'':String(x));
+  return {date_day:d?KT_DAYS[d.getDay()]:'',date_s:kctFmt(d),c_name:v.c_name,c_nat:v.c_nat,c_id:v.c_id,c_addr:v.c_addr,start_day:s?KT_DAYS[s.getDay()]:'',start_s:kctFmt(s),end_s:kctFmt(e),dur_txt:dur===12?'سنة ميلادية':dur===24?'سنتان ميلاديتان':dur+' شهرًا',hrs:N(v.hrs),rate_m:N(v.rate_m),rate_m_w:W(v.rate_m),rate_f:N(v.rate_f),rate_f_w:W(v.rate_f),hrs8:N(v.hrs8),rate8:N(v.rate8)}; }
+function kctText(s){ return (ME&&ME.isAdmin&&KT.ov[s.id]!=null)?KT.ov[s.id]:s.t; }
+function kctBody(c){ const V=kctVars(kctData(c)), sub=t=>esc(t).replace(/\{\{(\w+)\}\}/g,(m,k)=>V[k]?`<b class="ctv">${esc(V[k])}</b>`:(k in V?'<span class="ctb">............</span>':m));
+  const secs=KT_SEC.map(s=>{ const ps=sub(kctText(s)).split(/\n\s*\n/).map(p=>`<p>${p.replace(/\n/g,'<br>')}</p>`).join(''); return `<div class="cts">${s.h?`<h3>${esc(s.h)}:</h3>`:''}${ps}</div>`; }).join('');
+  const v=kctData(c);
+  return `<h1 class="ctt">عقد تقديم خدمات</h1>${secs}<table class="ctg"><tr><td><b>الطرف الأول</b><br>الاسم: شركة أوباك للصناعات الغذائية<br>التوقيع: ....................................<br>الرقم القومي: ....................................</td><td><b>الطرف الثاني</b><br>الاسم: ${esc(v.c_name||'....................................')}<br>التوقيع: ....................................<br>الرقم القومي: ${esc(v.c_id||'....................................')}</td></tr></table>`; }
+const KT_CSS=`.ctt{text-align:center;font-size:20px;margin:4px 0 14px;text-decoration:underline}.cts{margin:0 0 6px}.cts h3{margin:12px 0 4px;font-size:15px}.cts p{margin:0 0 7px;line-height:1.95;text-align:justify;font-size:14px}.ctv{border-bottom:1px dotted #555}.ctb{color:#999}.ctg{width:100%;margin-top:22px;border-collapse:collapse;page-break-inside:avoid}.ctg td{width:50%;vertical-align:top;line-height:2.1;font-size:14px;padding:0 6px}`;
+async function elCtLoad(){ if(ME&&ME.isAdmin&&!KT.ovLoaded){ try{ const r=await BE.rcGet('extLaborTpl',ME.uid); KT.ov=(r&&r.ov)||{}; }catch(e){ KT.ov={}; } KT.ovLoaded=true; } }
+function elCtHtml(){ const cons=EL.cons.filter(elActiveCon); if(!cons.length) return '<h2>تعاقد</h2><div class="muted">مفيش مقاولين في التهيئة. ضيف مقاول الأول.</div>';
+  if(!cons.find(x=>x.id===KT.con)) KT.con=cons[0].id; const c=cons.find(x=>x.id===KT.con), v=kctData(c), ed=can('extlabor','edit'), dis=ed?'':'disabled', adm=!!(ME&&ME.isAdmin);
+  const I=(k,l,t,x)=>`<div><label>${l}</label><input data-ctf="${k}" type="${t||'text'}" value="${esc(v[k]==null?'':v[k])}" ${dis} ${x||''}></div>`;
+  return `<h2>📝 عقد تقديم خدمات</h2><div class="elg"><div><label>المقاول</label><select id="ct_c">${cons.map(x=>`<option value="${esc(x.id)}" ${x.id===KT.con?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div></div>
+  <div class="muted" style="font-size:12.5px;margin-bottom:6px">البيانات دي بس اللي تتعدّل هنا — باقي بنود العقد ثابتة${adm?' (وإنت أدمن تقدر تعدّل النص)':''}.</div>
+  <div class="elg">${I('c_name','اسم الطرف الثاني (المقاول)')}${I('c_nat','الجنسية')}${I('c_id','الرقم القومي')}${I('c_addr','محل الإقامة')}</div>
+  <div class="elg">${I('date','تاريخ التعاقد','date')}${I('start','تاريخ بدء التنفيذ','date')}${I('dur','مدة العقد (بالشهور)','number','min="1" step="1"')}${I('hrs','ساعات الوردية','number','min="1" step="any"')}${I('rate_m','أجر الوردية للولد (جنيه)','number','min="0" step="any"')}${I('rate_f','أجر الوردية للبنت (جنيه)','number','min="0" step="any"')}${I('hrs8','ساعات الوردية القصيرة','number','min="1" step="any"')}${I('rate8','أجر الوردية القصيرة (جنيه)','number','min="0" step="any"')}</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${ed?'<button class="btn pri" id="ct_save" type="button">💾 حفظ بيانات العقد</button>':''}<button class="btn" id="ct_print" type="button">🖨 طباعة العقد</button>${adm?`<button class="btn" id="ct_tpl" type="button">${KT.editTpl?'✖ إغلاق تعديل النص':'✏ تعديل نص العقد (أدمن)'}</button>`:''}</div>
+  ${adm&&KT.editTpl?kctTplHtml():''}
+  <style>${KT_CSS}#ctp{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px 26px;max-width:820px;margin:0 auto;direction:rtl}#ctp .chd{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0c2649;padding-bottom:6px;margin-bottom:10px}#ctp .chd img{height:38px}#ctp .chd div{text-align:center;font-weight:800;color:#0c2649}</style>
+  <div id="ctp"><div class="chd"><img src="${A.obak}" alt=""><div>أوباك للصناعات الغذائية<div style="font-weight:500;font-size:12px;color:#555">إدارة الموارد البشرية — قسم شؤون العاملين</div></div><img src="${A.tol}" alt=""></div><div id="ctb">${kctBody(c)}</div></div>`; }
+function kctTplHtml(){ const V=KT_KEYS.map(([k,l])=>`<code title="${esc(l)}" style="background:#eef1f6;border-radius:5px;padding:1px 6px;margin:2px;display:inline-block;direction:ltr">{{${k}}}</code>`).join('');
+  return `<div style="border:2px solid #0c2649;border-radius:10px;padding:10px;margin-bottom:12px;background:#f7f9fc"><div style="font-weight:800;margin-bottom:4px">تعديل نص العقد — ظاهر ليك إنت بس</div><div class="muted" style="font-size:12.5px;margin-bottom:6px">النص المعدّل بيتحفظ على حسابك، وباقي المستخدمين بيشوفوا ويطبعوا النص الأصلي. الأماكن اللي بتتملى تلقائيًا مكتوبة بين أقواس مزدوجة ومش لازم تتغيّر: ${V}</div>
+  ${KT_SEC.map(s=>`<div style="margin-bottom:8px"><label style="font-weight:700">${esc(s.h||'الديباجة (التمهيد)')} ${KT.ov[s.id]!=null?'<span class="ok" style="font-size:12px">● معدّل</span>':''} <button class="btn sm" data-ctrs="${s.id}" type="button" ${KT.ov[s.id]==null?'disabled':''}>↩ النص الأصلي</button></label><textarea data-ctt="${s.id}" rows="${Math.min(14,Math.max(3,kctText(s).split('\n').length+1))}" style="width:100%;font:inherit;font-size:13.5px;padding:7px 9px;border:1.5px solid #c3c6cf;border-radius:6px;box-sizing:border-box">${esc(kctText(s))}</textarea></div>`).join('')}
+  <div style="display:flex;gap:6px"><button class="btn pri" id="ct_tsave" type="button">💾 حفظ التعديلات</button><button class="btn" id="ct_tall" type="button">↩ استرجاع كل النص الأصلي</button></div></div>`; }
+function elCtBind(){ const q=id=>document.getElementById(id), c=EL.cons.find(x=>x.id===KT.con); if(!c) return; const sel=q('ct_c'); if(!sel) return;
+  const live=()=>{ KT.d={__id:c.id,v:{...((KT.d&&KT.d.__id===c.id)?KT.d.v:{})}}; document.querySelectorAll('[data-ctf]').forEach(i=>{ KT.d.v[i.dataset.ctf]=i.value; }); const b=q('ctb'); if(b) b.innerHTML=kctBody(c); };
+  sel.onchange=()=>{ KT.con=sel.value; KT.d={}; elRender(); };
+  document.querySelectorAll('[data-ctf]').forEach(i=>i.oninput=live);
+  if(q('ct_save')) q('ct_save').onclick=async()=>{ live(); const v={...kctData(c)}; try{ await BE.rcMerge('extLaborContractors',c.id,{ct:v}); c.ct=v; KT.d={}; toast('اتحفظت بيانات العقد ✓'); elRender(); }catch(e){ toast(authMsg(e),true); } };
+  q('ct_print').onclick=()=>{ live(); kpPrintDoc('عقد تقديم خدمات — '+(kctData(c).c_name||c.name),`<style>${KT_CSS}.cts p{font-size:11.5pt;line-height:1.85}.ctg td{font-size:11.5pt}</style>`+kctBody(c),false,{rep:true}); };
+  if(q('ct_tpl')) q('ct_tpl').onclick=async()=>{ KT.editTpl=!KT.editTpl; elRender(); };
+  document.querySelectorAll('[data-ctrs]').forEach(b=>b.onclick=async()=>{ const id=b.dataset.ctrs; const ov={...KT.ov}; delete ov[id]; if(await kctSaveOv(ov)) elRender(); });
+  if(q('ct_tall')) q('ct_tall').onclick=async()=>{ if(!confirm('استرجاع النص الأصلي لكل البنود؟ تعديلاتك هتتمسح.')) return; if(await kctSaveOv({})) elRender(); };
+  if(q('ct_tsave')) q('ct_tsave').onclick=async()=>{ const ov={}; document.querySelectorAll('[data-ctt]').forEach(t=>{ const s=KT_SEC.find(x=>x.id===t.dataset.ctt); if(s&&t.value.trim()!==s.t.trim()) ov[s.id]=t.value; }); if(await kctSaveOv(ov)) { toast('اتحفظ نص العقد ✓'); elRender(); } }; }
+async function kctSaveOv(ov){ try{ await BE.rcSet('extLaborTpl',ME.uid,{ov,uAt:Date.now()}); KT.ov=ov; return true; }catch(e){ toast(authMsg(e),true); return false; } }
+
+function elRender(){ elTabs(); $('view').innerHTML=`<div class="card" id="elx">${EL.tab==='ct'?elCtHtml():EL.tab==='tel'?elTelHtml():EL.tab==='cfg'?elCfgHtml():EL.tab==='req'?elReqHtml():EL.tab==='adv'?'<h2>سلف المقاولين</h2><div id="advbox_el"></div>':EL.tab==='pen'?elPenHtml():elDaysHtml()}</div>`; if(EL.tab==='ct') elCtBind(); else if(EL.tab==='tel') elTelBind(); else if(EL.tab==='req') elReqBind(); else if(EL.tab==='pen') elPenBind(); else if(EL.tab==='adv'){ const b=$('advbox_el'), o=elAdvOpt(); b.innerHTML=advHtml(o); advBind(o,b); } else elBind(); }
 function elCfgHtml(){ const e=EL.cons.find(x=>x.id===EL.edit)||{};
   return `<h2>التهيئة — المقاولين واليوميات</h2>
   <div class="elg"><div><label>اسم المقاول</label><input id="elc_n" value="${esc(e.name||'')}"></div><div><label>قيمة اليومية (جنيه)</label><input id="elc_w" type="number" min="0" step="any" value="${e.wage??''}"></div>
